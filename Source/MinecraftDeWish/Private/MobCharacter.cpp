@@ -11,6 +11,7 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Navigation/VoxelPathfinder.h"
 #include "Simulation/WorldSimulationSubsystem.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
@@ -39,6 +40,13 @@ AMobCharacter::AMobCharacter()
 void AMobCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	GoalScheduler.Reset(EMobAIState::Idle);
+	MemoryBank.Reset();
+	SensorTimer = static_cast<float>(GetUniqueID() % 11) * 0.01f;
+	bWanderAvailable = false;
+	bWanderActive = false;
+	WanderTimer = 0.0f;
 
 	// ADR-0009: replace Tick with reduced-frequency timers (bCanEverTick = false).
 	UWorld* World = GetWorld();
@@ -361,6 +369,27 @@ APawn* AMobCharacter::FindClosestPlayer() const
 
 void AMobCharacter::TickAIStateMachine(float DeltaTime)
 {
+	RepathTimer = FMath::Max(0.0f, RepathTimer - DeltaTime);
+	if (CurrentAIState != EMobAIState::Chase)
+	{
+		ClearNavigationPath();
+	}
+
+	UWorld* World = GetWorld();
+	const double NowSeconds = World ? World->GetTimeSeconds() : 0.0;
+
+	WanderTimer += DeltaTime;
+	SensorTimer += DeltaTime;
+	if (SensorTimer >= SensorIntervalSeconds)
+	{
+		SensorTimer = 0.0f;
+		RefreshTargetMemory(NowSeconds);
+	}
+	if (World)
+	{
+		MemoryBank.ClearExpired(NowSeconds);
+	}
+
 	// Apply weather aggression multiplier to movement speed
 	if (UDayNightCycleSystem* DayNight = GetDayNightCycle())
 	{
@@ -371,113 +400,193 @@ void AMobCharacter::TickAIStateMachine(float DeltaTime)
 		}
 	}
 
-	APawn* Target = FindClosestPlayer();
+	AActor* Target = MemoryBank.GetActor(EMobMemoryType::TargetActor, NowSeconds);
 	const float DistToTarget = Target ? FVector::Dist(GetActorLocation(), Target->GetActorLocation()) : MAX_FLT;
 
-	// Update cooldown timer
 	if (AttackCooldownTimer > 0.0f)
 	{
 		AttackCooldownTimer -= DeltaTime;
 	}
 
+	TArray<FMobGoalCandidate> Candidates;
+	BuildGoalCandidates(Target, DistToTarget, Candidates);
+	const EMobAIState NextGoal = GoalScheduler.Evaluate(Candidates, DeltaTime);
+	if (NextGoal != CurrentAIState)
+	{
+		CurrentAIState = NextGoal;
+		HandleGoalChanged(NextGoal);
+	}
+
+	if (CurrentAIState != EMobAIState::Chase)
+	{
+		ClearNavigationPath();
+	}
+
 	switch (CurrentAIState)
 	{
-	case EMobAIState::Idle:
-		WanderTimer += DeltaTime;
-		if (WanderTimer > 2.0f)
-		{
-			CurrentAIState = EMobAIState::Wander;
-			WanderTimer = 0.0f;
-			WanderDirection = FVector(FMath::FRandRange(-1.0f, 1.0f), FMath::FRandRange(-1.0f, 1.0f), 0.0f).GetSafeNormal();
-		}
-		if (Target && DistToTarget <= MobDefinition.DetectionRange)
-		{
-			CurrentAIState = EMobAIState::Chase;
-		}
-		break;
-
 	case EMobAIState::Wander:
 		ProcessWander(DeltaTime);
-		if (Target && DistToTarget <= MobDefinition.DetectionRange)
-		{
-			CurrentAIState = EMobAIState::Chase;
-		}
 		break;
 
 	case EMobAIState::Chase:
-		if (!Target)
+		if (Target)
 		{
-			CurrentAIState = EMobAIState::Idle;
-			break;
+			ProcessChase(DeltaTime, Target);
 		}
-		// Skeleton retreats when the player gets too close.
-		if (MobDefinition.bIsRanged && DistToTarget < 400.0f)
-		{
-			CurrentAIState = EMobAIState::Flee;
-			break;
-		}
-		if (DistToTarget <= MobDefinition.AttackRange)
-		{
-			CurrentAIState = MobDefinition.bExplodes ? EMobAIState::Explode : EMobAIState::Attack;
-			break;
-		}
-		ProcessChase(DeltaTime, Target);
 		break;
 
 	case EMobAIState::Attack:
-		if (!Target || DistToTarget > MobDefinition.AttackRange * 1.5f)
+		if (Target)
 		{
-			CurrentAIState = Target ? EMobAIState::Chase : EMobAIState::Idle;
-			break;
+			ProcessAttack(DeltaTime, Target);
 		}
-		// Ranged mobs keep distance: retreat if the player closes in.
-		if (MobDefinition.bIsRanged && DistToTarget < 400.0f)
-		{
-			CurrentAIState = EMobAIState::Flee;
-			break;
-		}
-		ProcessAttack(DeltaTime, Target);
 		break;
 
 	case EMobAIState::Flee:
-		if (!Target)
+		if (Target)
 		{
-			CurrentAIState = EMobAIState::Idle;
-			break;
-		}
-		FleeFrom(Target);
-		if (DistToTarget > 600.0f)
-		{
-			CurrentAIState = EMobAIState::Chase;
+			FleeFrom(Target);
 		}
 		break;
 
 	case EMobAIState::Explode:
-		ProcessExplosion(DeltaTime, Target);
+		if (Target)
+		{
+			ProcessExplosion(DeltaTime, Target);
+		}
 		break;
 
+	case EMobAIState::Idle:
 	default:
-		CurrentAIState = EMobAIState::Idle;
 		break;
+	}
+
+	if (CurrentAIState != EMobAIState::Wander && !bWanderAvailable)
+	{
+		if (WanderTimer >= WanderCooldownSeconds)
+		{
+			bWanderAvailable = true;
+		}
+	}
+}
+
+void AMobCharacter::RefreshTargetMemory(const double NowSeconds)
+{
+	AActor* Perceived = nullptr;
+	if (const AMobAIController* AIC = Cast<AMobAIController>(GetController()))
+	{
+		Perceived = AIC->GetPerceivedTarget();
+	}
+	else
+	{
+		Perceived = FindClosestPlayer();
+	}
+
+	if (Perceived)
+	{
+		MemoryBank.SetTarget(
+			Perceived,
+			Perceived->GetActorLocation(),
+			NowSeconds,
+			TargetMemorySeconds);
+	}
+}
+
+void AMobCharacter::BuildGoalCandidates(
+	AActor* Target,
+	const float DistanceToTarget,
+	TArray<FMobGoalCandidate>& OutCandidates) const
+{
+	OutCandidates.Reset();
+	OutCandidates.Add({EMobAIState::Idle, 0, true});
+
+	if (Target)
+	{
+		OutCandidates.Add({EMobAIState::Chase, 50, true});
+
+		if (MobDefinition.bIsRanged && DistanceToTarget < 400.0f)
+		{
+			OutCandidates.Add({EMobAIState::Flee, 90, true});
+		}
+
+		if (DistanceToTarget <= MobDefinition.AttackRange)
+		{
+			if (MobDefinition.bExplodes)
+			{
+				OutCandidates.Add({EMobAIState::Explode, 100, false});
+			}
+			else
+			{
+				OutCandidates.Add({EMobAIState::Attack, 80, true});
+			}
+		}
+	}
+	else if (bWanderAvailable || bWanderActive)
+	{
+		OutCandidates.Add({EMobAIState::Wander, 10, true});
+	}
+}
+
+void AMobCharacter::HandleGoalChanged(const EMobAIState NewGoal)
+{
+	const bool bWasWandering = bWanderActive;
+	bWanderActive = (NewGoal == EMobAIState::Wander);
+
+	if (NewGoal == EMobAIState::Wander)
+	{
+		bWanderAvailable = false;
+		WanderTimer = 0.0f;
+		WanderDirection = FVector(
+			FMath::FRandRange(-1.0f, 1.0f),
+			FMath::FRandRange(-1.0f, 1.0f),
+			0.0f).GetSafeNormal();
+	}
+	else
+	{
+		if (bWasWandering)
+		{
+			WanderTimer = 0.0f;
+		}
+		if (NewGoal == EMobAIState::Chase)
+		{
+			RepathTimer = 0.0f;
+		}
 	}
 }
 
 void AMobCharacter::ProcessWander(float DeltaTime)
 {
-	WanderTimer += DeltaTime;
-
+	TRACE_CPUPROFILER_EVENT_SCOPE(AMobCharacter::ProcessWander);
 	AddMovementInput(WanderDirection, 0.4f);
 
-	if (WanderTimer > 4.0f)
+	if (GoalScheduler.GetTimeInGoal() >= WanderDurationSeconds)
 	{
-		CurrentAIState = EMobAIState::Idle;
+		bWanderActive = false;
+		bWanderAvailable = false;
 		WanderTimer = 0.0f;
 	}
 }
 
 void AMobCharacter::ProcessChase(float DeltaTime, AActor* Target)
 {
-	if (!Target)
+	if (!Target || !WorldGenerator.IsValid())
+	{
+		return;
+	}
+
+	const float BlockScale = WorldGenerator->BlockScale;
+	const FVector TargetFoot = Target->GetActorLocation()
+		- FVector(0.0f, 0.0f, Target->GetSimpleCollisionHalfHeight());
+	const bool bTargetMoved = FVector::DistSquared2D(LastNavigationTarget, TargetFoot)
+		> FMath::Square(2.0f * BlockScale);
+
+	if (RepathTimer <= 0.0f || NavigationPath.Num() == 0 || bTargetMoved)
+	{
+		BuildNavigationPath(TargetFoot);
+		RepathTimer = 0.45f;
+	}
+
+	if (FollowNavigationPath(DeltaTime))
 	{
 		return;
 	}
@@ -485,11 +594,10 @@ void AMobCharacter::ProcessChase(float DeltaTime, AActor* Target)
 	const FVector ToTarget = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 	AddMovementInput(ToTarget, 1.0f);
 
-	// Face the target
 	const FRotator LookRot = ToTarget.Rotation();
 	SetActorRotation(FRotator(0.0f, LookRot.Yaw, 0.0f));
 
-	// Jump if there's a block in front at ground level
+	// Direct fallback: hop the one-block obstacle the pathfinder could not route around.
 	if (GetCharacterMovement() && !GetCharacterMovement()->IsFalling())
 	{
 		const FVector TraceStart = GetActorLocation() + FVector(0, 0, -40.0f);
@@ -504,6 +612,168 @@ void AMobCharacter::ProcessChase(float DeltaTime, AActor* Target)
 			Jump();
 		}
 	}
+}
+
+bool AMobCharacter::BuildNavigationPath(const FVector& TargetFootLocation)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(AMobCharacter::BuildNavigationPath);
+	ClearNavigationPath();
+	if (!WorldGenerator.IsValid())
+	{
+		return false;
+	}
+
+	const float BlockScale = WorldGenerator->BlockScale;
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	const float HalfHeight = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.0f;
+	const FVector Feet = GetActorLocation() - FVector(0.0f, 0.0f, HalfHeight);
+
+	const int32 StartX = FMath::FloorToInt(Feet.X / BlockScale);
+	const int32 StartY = FMath::FloorToInt(Feet.Y / BlockScale);
+	const int32 StartZ = FMath::FloorToInt(Feet.Z / BlockScale);
+	const int32 TargetX = FMath::FloorToInt(TargetFootLocation.X / BlockScale);
+	const int32 TargetY = FMath::FloorToInt(TargetFootLocation.Y / BlockScale);
+	const int32 TargetZ = FMath::FloorToInt(TargetFootLocation.Z / BlockScale);
+
+	int32 StartFloorZ = 0;
+	int32 TargetFloorZ = 0;
+	if (!FindNavigationFloor(StartX, StartY, StartZ, StartFloorZ)
+		|| !FindNavigationFloor(TargetX, TargetY, TargetZ, TargetFloorZ))
+	{
+		return false;
+	}
+
+	FVoxelPathRequest Request;
+	Request.Start = FIntVector(StartX, StartY, StartFloorZ);
+	Request.Target = FIntVector(TargetX, TargetY, TargetFloorZ);
+	Request.MaxVisitedNodes = 256;
+	Request.MaxPathCost = 96;
+	Request.MaxSearchRadius = 48;
+	Request.MaxFallDistance = 3;
+	Request.MaxStepHeight = 1;
+	Request.TargetReachRange = 1;
+
+	const FVoxelPathResult Result = FVoxelPathfinder::FindPath(
+		Request,
+		[this](int32 X, int32 Y, int32 Z, uint8& OutBlockID)
+		{
+			return WorldGenerator->GetVoxelAt(X, Y, Z, OutBlockID);
+		});
+
+	if (Result.Nodes.IsEmpty())
+	{
+		return false;
+	}
+
+	NavigationPath = Result.Nodes;
+	NavigationWaypointIndex = NavigationPath.Num() > 1 ? 1 : 0;
+	LastNavigationTarget = TargetFootLocation;
+	return true;
+}
+
+bool AMobCharacter::FollowNavigationPath(const float DeltaTime)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(AMobCharacter::FollowNavigationPath);
+	if (!WorldGenerator.IsValid() || NavigationWaypointIndex >= NavigationPath.Num())
+	{
+		return false;
+	}
+
+	const float BlockScale = WorldGenerator->BlockScale;
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	const float HalfHeight = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.0f;
+	const int32 CurrentFloorZ = FMath::FloorToInt(
+		(GetActorLocation().Z - HalfHeight) / BlockScale);
+	const float ArrivalRadiusSquared = FMath::Square(0.35f * BlockScale);
+
+	while (NavigationWaypointIndex < NavigationPath.Num())
+	{
+		const FIntVector& Node = NavigationPath[NavigationWaypointIndex];
+		const FVector Waypoint(
+			(static_cast<float>(Node.X) + 0.5f) * BlockScale,
+			(static_cast<float>(Node.Y) + 0.5f) * BlockScale,
+			(static_cast<float>(Node.Z) + 1.0f) * BlockScale);
+
+		FVector Delta = Waypoint - GetActorLocation();
+		Delta.Z = 0.0f;
+		if (Delta.SizeSquared() <= ArrivalRadiusSquared)
+		{
+			++NavigationWaypointIndex;
+			continue;
+		}
+
+		const FVector Direction = Delta.GetSafeNormal();
+		AddMovementInput(Direction, 1.0f);
+		SetActorRotation(FRotator(0.0f, Direction.Rotation().Yaw, 0.0f));
+
+		if (Node.Z > CurrentFloorZ && GetCharacterMovement() && !GetCharacterMovement()->IsFalling())
+		{
+			Jump();
+		}
+
+		UCharacterMovementComponent* MoveComp = GetCharacterMovement();
+		if (MoveComp && !MoveComp->IsFalling() && MoveComp->Velocity.Size2D() < 10.0f)
+		{
+			StuckTimer += DeltaTime;
+			if (StuckTimer > 0.8f)
+			{
+				ClearNavigationPath();
+				RepathTimer = 0.0f;
+			}
+		}
+		else
+		{
+			StuckTimer = 0.0f;
+		}
+		return true;
+	}
+
+	return false;
+}
+
+void AMobCharacter::ClearNavigationPath()
+{
+	NavigationPath.Reset();
+	NavigationWaypointIndex = 0;
+	StuckTimer = 0.0f;
+}
+
+bool AMobCharacter::FindNavigationFloor(
+	const int32 VoxelX,
+	const int32 VoxelY,
+	const int32 VoxelZ,
+	int32& OutFloorZ) const
+{
+	if (!WorldGenerator.IsValid())
+	{
+		return false;
+	}
+
+	for (int32 Z = VoxelZ + 1; Z >= VoxelZ - 3; --Z)
+	{
+		uint8 BlockID = 0;
+		if (!WorldGenerator->GetVoxelAt(VoxelX, VoxelY, Z, BlockID))
+		{
+			continue;
+		}
+		if (!FVoxelPathfinder::IsWalkableFloor(BlockID))
+		{
+			continue;
+		}
+		if (FVoxelPathfinder::HasHeadroom(
+			VoxelX,
+			VoxelY,
+			Z,
+			[this](int32 X, int32 Y, int32 QueryZ, uint8& OutBlockID)
+			{
+				return WorldGenerator->GetVoxelAt(X, Y, QueryZ, OutBlockID);
+			}))
+		{
+			OutFloorZ = Z;
+			return true;
+		}
+	}
+	return false;
 }
 
 void AMobCharacter::ProcessAttack(float DeltaTime, AActor* Target)
@@ -632,6 +902,8 @@ void AMobCharacter::ProcessExplosion(float DeltaTime, AActor* Target)
 void AMobCharacter::StartPatrol()
 {
 	CurrentAIState = EMobAIState::Wander;
+	bWanderActive = true;
+	bWanderAvailable = false;
 	WanderTimer = 0.0f;
 	WanderDirection = FVector(FMath::FRandRange(-1.0f, 1.0f), FMath::FRandRange(-1.0f, 1.0f), 0.0f).GetSafeNormal();
 }
@@ -642,6 +914,11 @@ void AMobCharacter::ChaseTarget(AActor* Target)
 	{
 		return;
 	}
+
+	const double NowSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	MemoryBank.SetTarget(Target, Target->GetActorLocation(), NowSeconds, TargetMemorySeconds);
+	RepathTimer = 0.0f;
+	CurrentAIState = EMobAIState::Chase;
 	ProcessChase(0.1f, Target);
 }
 
@@ -672,6 +949,11 @@ void AMobCharacter::StartFuse(AActor* Target)
 	{
 		bFuseActive = true;
 		ExplosionFuseTimer = MobDefinition.ExplosionFuseTime;
+	}
+	if (Target)
+	{
+		const double NowSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+		MemoryBank.SetTarget(Target, Target->GetActorLocation(), NowSeconds, TargetMemorySeconds);
 	}
 	CurrentAIState = EMobAIState::Explode;
 }

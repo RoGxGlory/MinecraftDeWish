@@ -1,4 +1,4 @@
-#include "Diagnostics/VisualAuditSubsystem.h"
+﻿#include "Diagnostics/VisualAuditSubsystem.h"
 
 #include "DayNightCycleSystem.h"
 #include "MobCharacter.h"
@@ -46,6 +46,67 @@ void UVisualAuditSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		StartNightRotationAudit();
 	}
+	else if (FParse::Param(FCommandLine::Get(), TEXT("DawnRotate")))
+	{
+		bDawnRotationMode = true;
+		StartNightRotationAudit();
+	}
+	else if (FParse::Param(FCommandLine::Get(), TEXT("FlickerCheck")))
+	{
+		StartFlickerCheck();
+	}
+}
+
+void UVisualAuditSubsystem::StartFlickerCheck()
+{
+	if (bRunning)
+	{
+		return;
+	}
+
+	AuditWorld = GetWorld();
+	Generator = FindGenerator(AuditWorld.Get());
+	if (!AuditWorld.IsValid() || !Generator.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("VisualAudit: no world/generator; flicker check aborted."));
+		return;
+	}
+
+	FlickerIndex = 0;
+	bRunning = true;
+	ApplyWeather(0);
+	ApplyTime(0.03f);
+
+	if (APlayerController* PC = AuditWorld->GetFirstPlayerController())
+	{
+		PC->SetIgnoreMoveInput(true);
+		PC->SetIgnoreLookInput(true);
+		PC->SetControlRotation(FRotator(6.0f, 0.0f, 0.0f));
+	}
+
+	UE_LOG(LogTemp, Display, TEXT("VisualAudit: flicker check started."));
+	AuditWorld->GetTimerManager().SetTimer(
+		StepTimer, this, &UVisualAuditSubsystem::FlickerStep, 3.0f, false);
+}
+
+void UVisualAuditSubsystem::FlickerStep()
+{
+	if (!bRunning || !AuditWorld.IsValid())
+	{
+		return;
+	}
+
+	if (FlickerIndex >= 10)
+	{
+		AuditWorld->GetTimerManager().SetTimer(
+			StepTimer, this, &UVisualAuditSubsystem::Finish, 1.0f, false);
+		return;
+	}
+
+	Capture(FString::Printf(TEXT("20-flicker-%02d"), FlickerIndex));
+	++FlickerIndex;
+	AuditWorld->GetTimerManager().SetTimer(
+		StepTimer, this, &UVisualAuditSubsystem::FlickerStep, 0.5f, false);
 }
 
 void UVisualAuditSubsystem::StartNightRotationAudit(const float StepDelaySeconds)
@@ -86,12 +147,22 @@ void UVisualAuditSubsystem::StartNightRotationAudit(const float StepDelaySeconds
 void UVisualAuditSubsystem::NightRotationStep()
 {
 	static const float Times[] = { 0.6667f, 0.7083f, 0.75f, 0.7917f };
+	static const float DawnTimes[] = { 0.9583f, 0.0f, 0.0417f, 0.0833f };
 	static const TCHAR* Names[] = {
 		TEXT("07-night-2200"),
 		TEXT("08-night-2300"),
 		TEXT("09-night-0000"),
 		TEXT("10-night-0100")
 	};
+	static const TCHAR* DawnNames[] = {
+		TEXT("11-dawn-0500"),
+		TEXT("12-dawn-0600"),
+		TEXT("13-dawn-0700"),
+		TEXT("14-dawn-0800")
+	};
+
+	const float* TimeTable = bDawnRotationMode ? DawnTimes : Times;
+	const TCHAR* const* NameTable = bDawnRotationMode ? DawnNames : Names;
 
 	if (!bRunning || !AuditWorld.IsValid())
 	{
@@ -107,14 +178,14 @@ void UVisualAuditSubsystem::NightRotationStep()
 
 	if (!bAwaitingCapture)
 	{
-		ApplyTime(Times[NightStepIndex]);
+		ApplyTime(TimeTable[NightStepIndex]);
 		bAwaitingCapture = true;
 		AuditWorld->GetTimerManager().SetTimer(
 			StepTimer, this, &UVisualAuditSubsystem::NightRotationStep, StepDelay, false);
 		return;
 	}
 
-	Capture(Names[NightStepIndex]);
+	Capture(NameTable[NightStepIndex]);
 	bAwaitingCapture = false;
 	++NightStepIndex;
 	AuditWorld->GetTimerManager().SetTimer(
@@ -158,6 +229,14 @@ void UVisualAuditSubsystem::StartAudit(const float StepDelaySeconds)
 		IConsoleManager::Get().FindConsoleVariable(TEXT("mdw.Env.ForceWeatherVisuals")))
 	{
 		ForceWeather->Set(1, ECVF_SetByCode);
+	}
+
+	// Lock the camera so all presets are captured from the same point of view.
+	if (APlayerController* PC = AuditWorld->GetFirstPlayerController())
+	{
+		PC->SetIgnoreMoveInput(true);
+		PC->SetIgnoreLookInput(true);
+		PC->SetControlRotation(FRotator(6.0f, 0.0f, 0.0f));
 	}
 
 	IFileManager::Get().MakeDirectory(
@@ -384,3 +463,5 @@ namespace
 				}
 			}));
 }
+
+

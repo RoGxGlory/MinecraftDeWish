@@ -52,6 +52,22 @@ void UMobSpawnerSystem::BeginPlay()
 	{
 		CategorySettings.Add(MakeDefaultMonsterSettings());
 	}
+
+	const auto EnsureMobClass = [this](const EMobType Type, const TCHAR* ClassPath)
+	{
+		if (MobClasses.Contains(Type) && MobClasses[Type])
+		{
+			return;
+		}
+		if (UClass* LoadedClass = StaticLoadClass(AMobCharacter::StaticClass(), nullptr, ClassPath))
+		{
+			MobClasses.Add(Type, LoadedClass);
+		}
+	};
+	EnsureMobClass(EMobType::Zombie, TEXT("/Game/Blueprints/Mobs/BP_Mob_Zombie.BP_Mob_Zombie_C"));
+	EnsureMobClass(EMobType::Skeleton, TEXT("/Game/Blueprints/Mobs/BP_Mob_Skeleton.BP_Mob_Skeleton_C"));
+	EnsureMobClass(EMobType::Spider, TEXT("/Game/Blueprints/Mobs/BP_Mob_Spider.BP_Mob_Spider_C"));
+	EnsureMobClass(EMobType::Creeper, TEXT("/Game/Blueprints/Mobs/BP_Mob_Creeper.BP_Mob_Creeper_C"));
 }
 
 void UMobSpawnerSystem::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -166,21 +182,20 @@ void UMobSpawnerSystem::ProcessSpawnCycle()
 			}
 
 			AMobCharacter* Mob = nullptr;
-			if (MobClasses.Contains(Type) && MobClasses[Type])
+			const TSubclassOf<AMobCharacter> MobClass = MobClasses.FindRef(Type);
+			if (MobClass)
 			{
 				Mob = SpawnMobWithYaw(
-					MobClasses[Type],
+					MobClass,
 					SpawnPos,
 					SpawnRandom.PickYawDegrees(),
 					Type);
 			}
 			else
 			{
-				Mob = SpawnMobWithYaw(
-					AMobCharacter::StaticClass(),
-					SpawnPos,
-					SpawnRandom.PickYawDegrees(),
-					Type);
+				UE_LOG(LogTemp, Warning,
+					TEXT("MobSpawner: no visible Blueprint class for %s; skipping spawn."),
+					*StaticEnum<EMobType>()->GetDisplayNameTextByValue(static_cast<int64>(Type)).ToString());
 			}
 
 			if (Mob)

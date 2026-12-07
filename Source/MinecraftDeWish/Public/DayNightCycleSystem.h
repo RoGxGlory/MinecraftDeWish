@@ -90,6 +90,22 @@ struct FWeatherStateParams
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weather")
 	float DurationMaxSeconds = 240.0f;
+
+	/** Additive bias on the cloud material's global coverage (-0.2 is the plugin default). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weather")
+	float CloudCoverageBias = 0.0f;
+
+	/** Multiplier on the cloud material's global density (default 0.008). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weather")
+	float CloudDensityScale = 1.0f;
+
+	/** Tint applied to the cloud albedo (grey-blue for rain, brown for ash). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weather")
+	FLinearColor CloudAlbedoTint = FLinearColor::White;
+
+	/** Multiplier for the deep sky, the stars and the sky brightness (1 = clear night). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weather")
+	float SkyDim = 1.0f;
 };
 
 /**
@@ -136,6 +152,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Exposure", meta = (ClampMin = "2.0", ClampMax = "14.0"))
 	float NightExposureEV100 = 7.0f;
 
+	/** Maximum drift (in game hours) between the simulation clock and the vault before it is
+	 *  re-synced. The vault plays continuously for smooth interpolation; warps are rare. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Exposure", meta = (ClampMin = "0.01", ClampMax = "1.0"))
+	float VaultResyncThresholdHours = 0.05f;
+
 	/** Stylised moon light intensity in lux while the sun is below the horizon. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Exposure", meta = (ClampMin = "0.0", ClampMax = "2000.0"))
 	float NightMoonLightIntensity = 40.0f;
@@ -143,6 +164,11 @@ public:
 	/** Amplitude of the slow fog density drift (0 = fixed per weather, 0.8 = very variable). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weather|Fog", meta = (ClampMin = "0.0", ClampMax = "0.8"))
 	float FogVariation = 0.35f;
+
+	/** Drift speed of the cloud material time parameter. 1 = one second of cloud animation per
+	 *  real second; the day cycle runs 72x faster, so the sequence time must not drive it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Clouds", meta = (ClampMin = "0.0", ClampMax = "5.0"))
+	float CloudDriftSpeed = 1.0f;
 
 	// ==================== WEATHER SETTINGS (TUNING KNOBS) ====================
 
@@ -216,6 +242,18 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weather|State")
 	float CurrentMobAggressionMultiplier = 1.0f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weather|State")
+	float CurrentSkyDim = 1.0f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weather|State")
+	float CurrentCloudCoverageBias = 0.0f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weather|State")
+	float CurrentCloudDensityScale = 1.0f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weather|State")
+	FLinearColor CurrentCloudAlbedoTint = FLinearColor::White;
 
 	// ==================== CONTENT REFERENCES ====================
 
@@ -337,6 +375,8 @@ private:
 	void ResolveEnvironmentActors();
 	FLinearColor GetSunColor() const;
 	void UpdateSunRotation();
+	void UpdateVaultEnvironment();
+	void ApplyVaultLighting();
 	void ApplyFogToComponent();
 	void OnVaultSequenceUpdate();
 	void ApplyExposure(float EV100);
@@ -381,6 +421,20 @@ private:
 	/** Last time (hours) pushed to the vault, to avoid warping its sequence every tick. */
 	float LastVaultHours = -1.0f;
 
+	/** Last EV100 written to the post-process volumes, to avoid redundant writes per frame. */
+	float LastAppliedEV100 = -1000.0f;
+
+	/** Dynamic instance of the cloud material, driven at real-time drift speed. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> CloudMaterialInstance = nullptr;
+
+	/** Dynamic instances of the star and deep-sky materials, dimmed by weather. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> StarMaterialInstance = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> DeepSkyMaterialInstance = nullptr;
+
 	UPROPERTY()
 	TObjectPtr<UWeatherParticleFieldComponent> RainField = nullptr;
 
@@ -389,6 +443,9 @@ private:
 
 	/** Continuous simulation time, used to drift the fog without wall clocks. */
 	float ElapsedSeconds = 0.0f;
+
+	/** Last time the sky smoothness diagnostic was logged. */
+	float LastSkyLogSeconds = -10.0f;
 
 	UPROPERTY()
 	TObjectPtr<UNiagaraComponent> RainNiagaraComponent = nullptr;

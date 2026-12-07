@@ -31,7 +31,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Diagnostics")
 	void StartNightRotationAudit(float StepDelaySeconds = 5.0f);
 
+	/** Captures ten consecutive frames at a fixed time to detect lighting flicker. */
+	UFUNCTION(BlueprintCallable, Category = "Diagnostics")
+	void StartFlickerCheck();
+
 private:
+	void FlickerStep();
 	void AdvanceStep();
 	void ApplyPreset(int32 PresetIndex);
 	void AdvanceToNextPreset();
@@ -48,6 +53,8 @@ private:
 	float StepDelay = 2.0f;
 	int32 StepIndex = 0;
 	int32 NightStepIndex = 0;
+	int32 FlickerIndex = 0;
+	bool bDawnRotationMode = false;
 	bool bAwaitingCapture = false;
 	bool bRunning = false;
 };

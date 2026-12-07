@@ -63,6 +63,20 @@ Five weather states, each with a duration and transition:
 | Mob aggression | 1.0 | 1.0 | 0.8 | 1.2 | 1.5 |
 | Mob spawn rate | 1.0 | 1.0 | 0.7 | 1.3 | 1.5 |
 
+### 3.4.1 Engine mapping (implemented 2026-12-07)
+
+- The table's fog values are design weights, not engine density. The runtime maps them to
+  `ExponentialHeightFog`: `Density = 0.002 + weight² × 0.30`, multiplied by `1.4` at night.
+  Fog weight 0.8 therefore produces density 0.194 by day and 0.272 at night, which visibly cuts
+  the view distance instead of only tinting the sky.
+- Weather colors: rain grey-blue, fog grey, ash warm brown, clear/night dark blue.
+- Rain and ash are instanced particle fields that follow the player. They are suppressed when
+  the player is covered unless `mdw.Env.ForceWeatherVisuals 1` is set for diagnostics.
+- The static sky sphere is hidden when `SkyAtmosphere` is present; the atmosphere is corrected
+  to a blue Rayleigh color and driven by the moving directional light.
+- Manual visual verification: `mdw.Env.SetTime 0.25` and `mdw.Env.SetWeather 2` (rain),
+  `3` (fog), or `4` (ash). `-VisualAudit` captures the full sequence.
+
 ### 3.5 Weather and Angel behavior
 
 - **Clear sky:** Angel is more visible at distance. Player can spot it earlier.

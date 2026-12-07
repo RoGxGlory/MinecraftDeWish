@@ -278,11 +278,12 @@ Proven behavior to retain:
 - Memories are registered, typed, optionally expiring, and can be cleared when an activity ends.
 - Activities activate only when required memory states are satisfied.
 
-Current project gap:
+Current project status (v1, 2026-12-07):
 
-- `AMobCharacter::TickAIStateMachine()` is still the actual fallback authority.
-- StateTree covers only broad state names and has no Minecraft-like memory or goal arbitration.
-- Wander randomness uses global `FMath::FRand*`.
+- Native priority arbitration, expiring memory, and staggered perception are implemented.
+- Chase/attack/flee/explode/wander remain C++ executors; goal selection is explicit.
+- Still missing: full Brain activities/schedules, multi-sensor typed rates, shared broadphase,
+  last-seen pathing, StateTree task migration, and server-authoritative perception.
 
 Target:
 
@@ -333,10 +334,13 @@ Proven behavior to retain:
 - Detect stuck movement and per-node timeout.
 - Use entity dimensions and movement capabilities during node evaluation.
 
-Current project gap:
+Current project status (v1, 2026-12-07):
 
-- Mobs move directly toward targets and jump after a short forward trace.
-- No path cost, cave navigation, route reuse, stuck recovery, or async path request exists.
+- Implemented: bounded A*, terrain cost, step-up 1, drop 3, partial paths, diagonal corner
+  checks, chase repath, waypoint following, and stuck recovery.
+- Still missing: worker execution, immutable snapshots/revisions, path cache reuse, spider-specific
+  node evaluation, doors/water, per-node timeout, and wander pathing.
+- Search is Game Thread-only with 256 visited nodes and a 48-voxel radius.
 
 Target:
 

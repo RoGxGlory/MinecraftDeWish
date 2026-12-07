@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AI/MobGoalScheduler.h"
+#include "AI/MobMemoryBank.h"
 #include "GameFramework/Character.h"
 #include "MobTypes.h"
 #include "MobCharacter.generated.h"
@@ -139,6 +141,22 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob|AI")
 	float WeatherAggressionMultiplier = 1.0f;
 
+	/** How long an unrefreshed perception target stays in memory. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|AI|Perception", meta = (ClampMin = "0.5", ClampMax = "30.0"))
+	float TargetMemorySeconds = 5.0f;
+
+	/** Staggered perception refresh interval. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|AI|Perception", meta = (ClampMin = "0.05", ClampMax = "2.0"))
+	float SensorIntervalSeconds = 0.2f;
+
+	/** Idle time before a new wander goal becomes eligible. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|AI|Wander", meta = (ClampMin = "0.5", ClampMax = "30.0"))
+	float WanderCooldownSeconds = 2.0f;
+
+	/** Maximum duration of one wander goal. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|AI|Wander", meta = (ClampMin = "0.5", ClampMax = "30.0"))
+	float WanderDurationSeconds = 4.0f;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
@@ -156,8 +174,20 @@ private:
 	/** Handle spider wall climbing */
 	void ProcessSpiderClimbing(float DeltaTime);
 
-	/** AI state machine tick */
+	/** Native goal arbitration and behavior execution. */
 	void TickAIStateMachine(float DeltaTime);
+
+	/** Refresh target memory from Unreal perception, with a direct-distance fallback. */
+	void RefreshTargetMemory(double NowSeconds);
+
+	/** Build valid goal candidates from current memories and range. */
+	void BuildGoalCandidates(
+		AActor* Target,
+		float DistanceToTarget,
+		TArray<FMobGoalCandidate>& OutCandidates) const;
+
+	/** One-time setup when the arbiter selects a different goal. */
+	void HandleGoalChanged(EMobAIState NewGoal);
 
 	/** Find the closest player pawn */
 	APawn* FindClosestPlayer() const;
@@ -177,6 +207,18 @@ private:
 	/** Chase behavior */
 	void ProcessChase(float DeltaTime, AActor* Target);
 
+	/** Build a bounded A* path to the target's feet. */
+	bool BuildNavigationPath(const FVector& TargetFootLocation);
+
+	/** Follow the current path. Returns false when no waypoint remains. */
+	bool FollowNavigationPath(float DeltaTime);
+
+	/** Drop the current path and force a fresh repath on the next chase update. */
+	void ClearNavigationPath();
+
+	/** Scan the loaded column around a foot voxel for a standable floor. */
+	bool FindNavigationFloor(int32 VoxelX, int32 VoxelY, int32 VoxelZ, int32& OutFloorZ) const;
+
 	/** Attack behavior */
 	void ProcessAttack(float DeltaTime, AActor* Target);
 
@@ -184,8 +226,20 @@ private:
 	void ProcessExplosion(float DeltaTime, AActor* Target);
 
 	float WanderTimer = 0.0f;
+	bool bWanderAvailable = false;
+	bool bWanderActive = false;
 	FVector WanderDirection = FVector::ZeroVector;
 	float SunBurnAccumulator = 0.0f;
+
+	FMobGoalScheduler GoalScheduler;
+	FMobMemoryBank MemoryBank;
+	float SensorTimer = 0.0f;
+
+	TArray<FIntVector> NavigationPath;
+	int32 NavigationWaypointIndex = 0;
+	float RepathTimer = 0.0f;
+	float StuckTimer = 0.0f;
+	FVector LastNavigationTarget = FVector(FLT_MAX, FLT_MAX, FLT_MAX);
 
 	/** Timer handles for tick-replacement (bCanEverTick = false per ADR-0009). */
 	FTimerHandle SunlightBurnTimerHandle;

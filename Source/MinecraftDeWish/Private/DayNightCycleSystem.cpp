@@ -37,6 +37,12 @@ namespace
 		0,
 		TEXT("Force rain/ash particles even when the player is covered (visual diagnostics)."),
 		ECVF_Default);
+
+	TAutoConsoleVariable<int32> CVarLogSky(
+		TEXT("mdw.Env.LogSky"),
+		0,
+		TEXT("Log the clock/vault drift every 5 s (sky smoothness diagnostics)."),
+		ECVF_Default);
 }
 
 // Static per-state parameter table
@@ -90,7 +96,12 @@ void UDayNightCycleSystem::BeginPlay()
 	CurrentSurfaceWetness = P.SurfaceWetness;
 	CurrentMobSpawnRateMultiplier = P.MobSpawnRate;
 	CurrentMobAggressionMultiplier = P.MobAggression;
+	CurrentCloudCoverageBias = P.CloudCoverageBias;
+	CurrentCloudDensityScale = P.CloudDensityScale;
+	CurrentCloudAlbedoTint = P.CloudAlbedoTint;
+	CurrentSkyDim = P.SkyDim;
 
+	// Initialize interpolated values from the current (default Overcast) state
 	// Set initial weather timer
 	WeatherTimeRemaining = FMath::FRandRange(P.DurationMinSeconds, P.DurationMaxSeconds);
 
@@ -194,14 +205,48 @@ void UDayNightCycleSystem::ResolveEnvironmentActors()
 		SkyLightComponent = VaultActor->SkyLightComponent;
 		HeightFogComponent = VaultActor->ExponentialHeightFogComponent;
 
-		// The simulation clock is authoritative (ADR-0020), so the vault must not run its own.
-		VaultActor->SetRunDayCycle(false);
+		// The simulation clock stays authoritative, but the vault plays its sequence continuously
+		// so the sky interpolates every frame instead of being warped once per in-game minute.
+		// Its play rate is scaled so one vault day lasts exactly one simulation cycle.
+		VaultActor->SetRunDayCycle(true);
+		const float DesiredCycleHours = FMath::Max(CycleDurationSeconds, 1.0f) / 3600.0f;
+		const float NaturalCycleHours = FMath::Max(VaultActor->GetTimePerCycle(), 0.001f);
+		VaultActor->SetPlayRate(NaturalCycleHours / DesiredCycleHours);
 		LastVaultHours = GetHours24();
 		VaultActor->SetTimeOfDay(LastVaultHours);
+		VaultActor->Play();
 
 		// The day sequence rewrites fog properties on every update; re-apply the weather after it.
 		VaultActor->GetOnDaySequenceUpdate().AddUObject(
 			this, &UDayNightCycleSystem::OnVaultSequenceUpdate);
+
+		// Crepuscular rays: the sun casts shadows from the volumetric cloud layer. The day cycle
+		// runs ~72x faster than real time, so that shadow pattern sweeps violently across the sky.
+		// Disable cloud shadows and drive the cloud drift at real-time speed instead.
+		if (UDirectionalLightComponent* SunComponent = VaultActor->SunLightComponent)
+		{
+			SunComponent->bCastCloudShadows = false;
+			SunComponent->MarkRenderStateDirty();
+		}
+		if (UVolumetricCloudComponent* Clouds =
+			VaultActor->FindComponentByClass<UVolumetricCloudComponent>())
+		{
+			if (UMaterialInterface* CloudMaterial = Clouds->GetMaterial())
+			{
+				// The vault already drives its clouds through a dynamic instance; reuse it if so,
+				// otherwise create one. Building a MID from an existing MID renders nothing.
+				CloudMaterialInstance = Cast<UMaterialInstanceDynamic>(CloudMaterial);
+				if (!CloudMaterialInstance)
+				{
+					CloudMaterialInstance = UMaterialInstanceDynamic::Create(CloudMaterial, this);
+					if (CloudMaterialInstance)
+					{
+						Clouds->SetMaterial(CloudMaterialInstance);
+					}
+				}
+
+				}
+		}
 
 		// Project-level star/deep-sky look: brighter, slightly larger stars than the plugin
 		// defaults, which are tuned for physical night exposure.
@@ -210,7 +255,15 @@ void UDayNightCycleSystem::ResolveEnvironmentActors()
 		{
 			if (VaultActor->StarsComponent)
 			{
-				VaultActor->StarsComponent->SetMaterial(0, StarMaterial);
+				if (UMaterialInstanceDynamic* StarMI = UMaterialInstanceDynamic::Create(StarMaterial, this))
+				{
+					StarMaterialInstance = StarMI;
+					VaultActor->StarsComponent->SetMaterial(0, StarMI);
+				}
+				else
+				{
+					VaultActor->StarsComponent->SetMaterial(0, StarMaterial);
+				}
 			}
 		}
 		if (UMaterialInterface* DeepSkyMaterial = LoadObject<UMaterialInterface>(
@@ -218,7 +271,15 @@ void UDayNightCycleSystem::ResolveEnvironmentActors()
 		{
 			if (VaultActor->DeepSkyComponent)
 			{
-				VaultActor->DeepSkyComponent->SetMaterial(0, DeepSkyMaterial);
+				if (UMaterialInstanceDynamic* DeepSkyMI = UMaterialInstanceDynamic::Create(DeepSkyMaterial, this))
+				{
+					DeepSkyMaterialInstance = DeepSkyMI;
+					VaultActor->DeepSkyComponent->SetMaterial(0, DeepSkyMI);
+				}
+				else
+				{
+					VaultActor->DeepSkyComponent->SetMaterial(0, DeepSkyMaterial);
+				}
 			}
 		}
 
@@ -394,50 +455,133 @@ FLinearColor UDayNightCycleSystem::GetSunColor() const
 		Warmth);
 }
 
+void UDayNightCycleSystem::UpdateVaultEnvironment()
+{
+	// Only scheduling concerns here: the vault plays its own cycle so sun, moon, stars and sky
+	// interpolate every frame, and we correct the clock when it drifts too far.
+	const float Hours = GetHours24();
+	float Drift = FMath::Abs(FMath::Fmod(Hours - VaultActor->GetTimeOfDay() + 24.0f, 24.0f));
+	Drift = FMath::Min(Drift, 24.0f - Drift);
+
+	const bool bShouldPlay = !bPauseCycle;
+	if (bShouldPlay && !VaultActor->IsPlaying())
+	{
+		VaultActor->Play();
+	}
+	else if (!bShouldPlay && VaultActor->IsPlaying())
+	{
+		VaultActor->Pause();
+	}
+
+	if (LastVaultHours < 0.0f || Drift > VaultResyncThresholdHours)
+	{
+		LastVaultHours = Hours;
+		VaultActor->SetTimeOfDay(Hours);
+	}
+
+	if (CVarLogSky.GetValueOnGameThread() != 0
+		&& ElapsedSeconds - LastSkyLogSeconds >= 5.0f)
+	{
+		LastSkyLogSeconds = ElapsedSeconds;
+		const float Elevation = VaultActor->SunLightComponent
+			? -VaultActor->SunLightComponent->GetComponentRotation().Pitch
+			: 0.0f;
+		UE_LOG(LogMinecraftDeWish, Display,
+			TEXT("[SkySmooth] clock=%.3fh vault=%.3fh drift=%.4fh playing=%d elevation=%.1f"),
+			Hours,
+			VaultActor->GetTimeOfDay(),
+			Drift,
+			VaultActor->IsPlaying() ? 1 : 0,
+			Elevation);
+	}
+}
+
+void UDayNightCycleSystem::ApplyVaultLighting()
+{
+	if (!VaultActor)
+	{
+		return;
+	}
+
+	// Runs right after the day sequence evaluated its tracks, so our values are the ones that
+	// reach the renderer for this frame. Doing this from the 10 Hz tick instead would fight the
+	// sequence and strobe the lighting and the exposure.
+	const float Elevation = VaultActor->SunLightComponent
+		? -VaultActor->SunLightComponent->GetComponentRotation().Pitch
+		: 0.0f;
+
+	// Long, smooth twilight ramps: exposure and sun fade over ~20 degrees of elevation.
+	if (UDirectionalLightComponent* SunComponent = VaultActor->SunLightComponent)
+	{
+		const float SunFade = FMath::SmoothStep(-3.0f, 12.0f, Elevation);
+		const float WeatherDim = FMath::Clamp(CurrentAmbientLightFactor, 0.05f, 1.0f);
+		SunComponent->SetIntensity(VaultActor->SunLightIntensity * SunFade * WeatherDim);
+	}
+
+	// Physical moonlight (0.1 lux) leaves the world pitch black; use a stylised value while the
+	// sun is down so the night stays readable, as in a shader pack.
+	const float DayFactor = FMath::SmoothStep(-8.0f, 14.0f, Elevation);
+	if (UDirectionalLightComponent* MoonComponent = VaultActor->MoonLightComponent)
+	{
+		MoonComponent->SetIntensity(FMath::Lerp(NightMoonLightIntensity, 0.0f, DayFactor));
+	}
+
+	// Volumetric clouds: the vault animates their coverage itself, and its material only has a
+	// very narrow usable range, so we do not fight it. Clear weather hides the layer entirely,
+	// storms and fog show it, and night hides it so the stars stay visible.
+	if (UVolumetricCloudComponent* CloudComponent =
+		VaultActor->FindComponentByClass<UVolumetricCloudComponent>())
+	{
+		const bool bCloudsVisible =
+			Elevation > -10.0f && CurrentWeather != EWeatherState::Clear;
+		if (CloudComponent->IsVisible() != bCloudsVisible)
+		{
+			CloudComponent->SetVisibility(bCloudsVisible);
+		}
+	}
+
+	// Cloud drift is animated by the vault's own time-of-day parameters; we only steer the
+	// weather-dependent coverage, density and albedo below.
+
+	// Cloud material parameters are left to the vault: its coverage parameter only has a very
+	// narrow usable band, and overriding it removes the cloud layer entirely.
+
+	// Storms swallow the deep sky and the stars.
+	if (DeepSkyMaterialInstance)
+	{
+		DeepSkyMaterialInstance->SetScalarParameterValue(
+			TEXT("Background Intensity"), 80.0f * CurrentSkyDim);
+	}
+	if (StarMaterialInstance)
+	{
+		// Magnitude offset -6 = project default (brighter stars); 0 = only the brightest survive.
+		StarMaterialInstance->SetScalarParameterValue(
+			TEXT("MagnitudeOffset"), FMath::Lerp(0.0f, -6.0f, CurrentSkyDim));
+	}
+
+	const float EV100 = FMath::Lerp(NightExposureEV100, DayExposureEV100, DayFactor);
+	if (FMath::Abs(EV100 - LastAppliedEV100) > 0.01f)
+	{
+		LastAppliedEV100 = EV100;
+		ApplyExposure(EV100);
+	}
+
+	static bool bLogSkyFrames = FParse::Param(FCommandLine::Get(), TEXT("LogSkyFrames"));
+	if (bLogSkyFrames)
+	{
+		UE_LOG(LogMinecraftDeWish, Display,
+			TEXT("[SkyFrame] t=%.3f elev=%.2f sun=%.0f ev=%.3f"),
+			ElapsedSeconds, Elevation,
+			VaultActor->SunLightComponent ? VaultActor->SunLightComponent->Intensity : -1.0f,
+			EV100);
+	}
+}
+
 void UDayNightCycleSystem::UpdateSunRotation()
 {
 	if (VaultActor)
 	{
-		// The vault computes sun, moon, atmosphere and clouds from its own ephemeris; we only
-		// need to feed it the authoritative simulation time.
-		const float Hours = GetHours24();
-		if (LastVaultHours < 0.0f || FMath::Abs(Hours - LastVaultHours) > (1.0f / 60.0f))
-		{
-			LastVaultHours = Hours;
-			VaultActor->SetTimeOfDay(Hours);
-
-			// The vault keeps its directional sun at full intensity even after the ephemeris
-			// pushes it below the horizon, which lights the world as if it were daytime. Fade it
-			// out with the sun elevation so night really is dark.
-			const float Elevation = VaultActor->SunLightComponent
-				? -VaultActor->SunLightComponent->GetComponentRotation().Pitch
-				: 0.0f;
-			const float DayFactor = FMath::Clamp((Elevation + 3.0f) / 12.0f, 0.0f, 1.0f);
-
-			if (UDirectionalLightComponent* SunComponent = VaultActor->SunLightComponent)
-			{
-				const float SunFade = FMath::Clamp(Elevation / 8.0f, 0.0f, 1.0f);
-				// Weather dims the sun (overcast, rain, fog, ash) independently of the clock.
-				const float WeatherDim = FMath::Clamp(CurrentAmbientLightFactor, 0.05f, 1.0f);
-				SunComponent->SetIntensity(VaultActor->SunLightIntensity * SunFade * WeatherDim);
-			}
-
-			// Physical moonlight (0.1 lux) leaves the world pitch black; use a stylised value
-			// while the sun is down so the night stays readable, as in a shader pack.
-			if (UDirectionalLightComponent* MoonComponent = VaultActor->MoonLightComponent)
-			{
-				MoonComponent->SetIntensity(FMath::Lerp(NightMoonLightIntensity, 0.0f, DayFactor));
-			}
-
-			// Volumetric clouds are lit by the sun and would hide the star field at night.
-			if (UVolumetricCloudComponent* CloudComponent =
-				VaultActor->FindComponentByClass<UVolumetricCloudComponent>())
-			{
-				CloudComponent->SetVisibility(DayFactor > 0.05f);
-			}
-
-			ApplyExposure(FMath::Lerp(NightExposureEV100, DayExposureEV100, DayFactor));
-		}
+		UpdateVaultEnvironment();
 		return;
 	}
 
@@ -480,9 +624,10 @@ void UDayNightCycleSystem::UpdateSunRotation()
 
 void UDayNightCycleSystem::OnVaultSequenceUpdate()
 {
-	// Broadcast right after the day sequence evaluated its tracks, so the weather values
-	// written here are the ones used for the frame that is about to render.
+	// Broadcast right after the day sequence evaluated its tracks, so the weather fog and our
+	// lighting overrides are the values used for the frame that is about to render.
 	ApplyFogToComponent();
+	ApplyVaultLighting();
 }
 
 void UDayNightCycleSystem::ApplyExposure(const float EV100)
@@ -639,6 +784,15 @@ void UDayNightCycleSystem::SetTimeOfDay(float NewTime)
 {
 	TimeOfDay = FMath::Fmod(FMath::Max(0.0f, NewTime), 1.0f);
 	bWasDay = IsDay();
+
+	// Jump the vault with the clock so external time changes (audit, save load, debug) are
+	// reflected immediately instead of waiting for the drift correction.
+	if (VaultActor)
+	{
+		LastVaultHours = GetHours24();
+		VaultActor->SetTimeOfDay(LastVaultHours);
+	}
+
 	UpdateSunRotation();
 	UpdateEffects();
 }
@@ -650,18 +804,50 @@ FWeatherStateParams UDayNightCycleSystem::GetWeatherParams(EWeatherState State) 
 	switch (State)
 	{
 	case EWeatherState::Clear:
-		return MakeWeatherParams(0.0f, 120.0f, 1.0f, 0.0f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 120.0f, 240.0f);
+	{
+		FWeatherStateParams P = MakeWeatherParams(0.0f, 120.0f, 1.0f, 0.0f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 120.0f, 240.0f);
+		P.CloudCoverageBias = 0.00f;
+		P.CloudDensityScale = 0.9f;
+		P.CloudAlbedoTint = FLinearColor(1.0f, 1.0f, 1.0f);
+		P.SkyDim = 1.0f;
+		return P;
+	}
 	case EWeatherState::Overcast:
-		return MakeWeatherParams(0.3f, 80.0f, 0.7f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 300.0f, 480.0f);
+	{
+		FWeatherStateParams P = MakeWeatherParams(0.3f, 80.0f, 0.7f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 300.0f, 480.0f);
+		P.CloudCoverageBias = -0.03f;
+		P.CloudDensityScale = 1.3f;
+		P.CloudAlbedoTint = FLinearColor(0.86f, 0.87f, 0.89f);
+		P.SkyDim = 0.55f;
+		return P;
+	}
 	case EWeatherState::Rain:
-		return MakeWeatherParams(0.2f, 60.0f, 0.6f, 0.8f, 0.3f, 1.0f, 0.0f, 0.8f, 0.7f, 180.0f, 300.0f);
+	{
+		FWeatherStateParams P = MakeWeatherParams(0.2f, 60.0f, 0.6f, 0.8f, 0.3f, 1.0f, 0.0f, 0.8f, 0.7f, 180.0f, 300.0f);
+		P.CloudCoverageBias = -0.08f;
+		P.CloudDensityScale = 2.0f;
+		P.CloudAlbedoTint = FLinearColor(0.55f, 0.58f, 0.64f);
+		P.SkyDim = 0.18f;
+		return P;
+	}
 	case EWeatherState::Fog:
-		{
-			FWeatherStateParams P = MakeWeatherParams(FogDensityMax, 30.0f, 0.4f, 0.2f, 0.1f, 0.0f, 0.0f, MobAggressionFogMultiplier, 1.3f, 240.0f, 360.0f);
-			return P;
-		}
+	{
+		FWeatherStateParams P = MakeWeatherParams(FogDensityMax, 30.0f, 0.4f, 0.2f, 0.1f, 0.0f, 0.0f, MobAggressionFogMultiplier, 1.3f, 240.0f, 360.0f);
+		P.CloudCoverageBias = -0.04f;
+		P.CloudDensityScale = 1.3f;
+		P.CloudAlbedoTint = FLinearColor(0.82f, 0.84f, 0.86f);
+		P.SkyDim = 0.45f;
+		return P;
+	}
 	case EWeatherState::AshStorm:
-		return MakeWeatherParams(0.6f, 40.0f, 0.3f, 0.0f, 2.0f, 0.0f, 1.0f, 1.5f, 1.5f, 120.0f, 180.0f);
+	{
+		FWeatherStateParams P = MakeWeatherParams(0.6f, 40.0f, 0.3f, 0.0f, 2.0f, 0.0f, 1.0f, 1.5f, 1.5f, 120.0f, 180.0f);
+		P.CloudCoverageBias = -0.07f;
+		P.CloudDensityScale = 2.0f;
+		P.CloudAlbedoTint = FLinearColor(0.42f, 0.33f, 0.28f);
+		P.SkyDim = 0.22f;
+		return P;
+	}
 	default:
 		return MakeWeatherParams(0.3f, 80.0f, 0.7f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 300.0f, 480.0f);
 	}
@@ -837,6 +1023,11 @@ void UDayNightCycleSystem::ApplyWeatherTransition(float Alpha)
 	CurrentMobSpawnRateMultiplier = FMath::Lerp(From.MobSpawnRate, To.MobSpawnRate, Alpha);
 	CurrentMobAggressionMultiplier = FMath::Lerp(From.MobAggression, To.MobAggression, Alpha);
 
+	CurrentCloudCoverageBias = FMath::Lerp(From.CloudCoverageBias, To.CloudCoverageBias, Alpha);
+	CurrentCloudDensityScale = FMath::Lerp(From.CloudDensityScale, To.CloudDensityScale, Alpha);
+	CurrentCloudAlbedoTint = FMath::Lerp(From.CloudAlbedoTint, To.CloudAlbedoTint, Alpha);
+	CurrentSkyDim = FMath::Lerp(From.SkyDim, To.SkyDim, Alpha);
+
 	OnFogDensityChanged.Broadcast(CurrentFogDensity);
 }
 
@@ -855,6 +1046,10 @@ void UDayNightCycleSystem::SetWeather(EWeatherState NewWeather, bool bImmediate)
 		CurrentSurfaceWetness = P.SurfaceWetness;
 		CurrentMobSpawnRateMultiplier = P.MobSpawnRate;
 		CurrentMobAggressionMultiplier = P.MobAggression;
+		CurrentCloudCoverageBias = P.CloudCoverageBias;
+		CurrentCloudDensityScale = P.CloudDensityScale;
+		CurrentCloudAlbedoTint = P.CloudAlbedoTint;
+		CurrentSkyDim = P.SkyDim;
 		OnWeatherChanged.Broadcast(static_cast<int32>(CurrentWeather), static_cast<int32>(OldWeather));
 		UpdateEffects();
 	}
@@ -1137,3 +1332,12 @@ void UDayNightCycleSystem::LoadWeatherState(float InTimeOfDay, int32 InDayCount,
 	CurrentMobAggressionMultiplier = FMath::Lerp(From.MobAggression, To.MobAggression, WeatherTransitionAlpha);
 	UpdateEffects();
 }
+
+
+
+
+
+
+
+
+

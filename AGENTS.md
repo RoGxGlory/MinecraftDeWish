@@ -10,7 +10,7 @@ language. Code, identifiers, commit messages, and design docs stay in English.
 ## Technology Stack
 
 - **Engine:** Unreal Engine 5.8 (`EngineAssociation` in `MinecraftDeWish.uproject`)
-- **Engine install (this machine):** `D:\Developpement\UE_5.8` (5.8.2; binaries `D:\Developpement\UE_5.8\Engine\Binaries\Win64`). See `.opencode/docs/technical-preferences.md` → "Unreal Engine Location" for the full path list and the (re)location procedure. UE is NOT under `C:\Program Files\Epic Games\`.
+- **Engine install (this machine):** `F:\Developpement\UE_5.8` (5.8.2; binaries `F:\Developpement\UE_5.8\Engine\Binaries\Win64`). See `.opencode/docs/technical-preferences.md` → "Unreal Engine Location" for the full path list and the (re)location procedure. UE is NOT under `C:\Program Files\Epic Games\`.
 - **Language:** C++ (primary), Blueprint (content, prototyping, designer-facing tuning)
 - **Module:** `MinecraftDeWish` (Runtime) — `Source/MinecraftDeWish/{Public,Private}`
 - **Plugins enabled:** `ModelingToolsEditorMode`, `GameplayStateTree`
@@ -74,6 +74,8 @@ These files are loaded automatically as instructions:
 - `.opencode/docs/technical-preferences.md` — engine, naming, budgets, forbidden patterns
 - `.opencode/docs/coding-standards.md` — code and document standards
 - `.opencode/docs/coordination-rules.md` — studio delegation rules
+- `.opencode/docs/character-pipeline.md` — character/creature production rules (MPFB, topology, UV, bake, rig, clothing). Full reference: `Docs/character-production/PIPELINE.md`
+- `.opencode/docs/horror-pipeline.md` — horror asset pipeline (ComfyUI/Hunyuan3D, `HorrorAssetPipeline/`). **Read before touching the generator or the assembler**; full detail in `F:\Dev\HorrorAssetPipeline\HANDOFF.md`
 - `.opencode/rules/ue-cpp.md` — Unreal C++ rules
 - `.opencode/rules/ue-blueprint.md` — Blueprint / C++ boundary
 - `.opencode/rules/ue-ui.md` — UMG / CommonUI rules

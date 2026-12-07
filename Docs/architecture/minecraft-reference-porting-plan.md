@@ -190,6 +190,17 @@ must have:
 
 ## Workstream 6: Navigation
 
+### v1 implemented (2026-12-07)
+
+- `design/gdd/mob-navigation.md` defines node rules, costs, bounds, and runtime integration.
+- Pure bounded A* over an injected voxel query; no world access in the algorithm.
+- Step-up 1, drop 3, diagonal corner cutting refused, partial path to closest reachable node.
+- Chase repaths every 0.45 s or after a 2-block target move; stuck path clears after 0.8 s.
+- Runtime budget: 256 visited nodes, path cost 96, radius 48.
+- Six `MinecraftDeWish.Navigation.*` tests pass.
+- Still deferred: async worker jobs, path cache, spider climb evaluator, door/water traversal,
+  wander pathing, and revision-aware snapshots.
+
 ### Reference
 
 - `PathFinder`, `NodeEvaluator`, `WalkNodeEvaluator`, `PathNavigation`.
@@ -209,6 +220,18 @@ must have:
 - Pathfinding remains bounded under unreachable targets and mass requests.
 
 ## Workstream 7: Mob Intelligence
+
+### v1 implemented (2026-12-07)
+
+- `design/gdd/mob-ai.md`: goal priorities, memory lifetime, sensor cadence, and edge cases.
+- `FMobGoalScheduler`: highest-priority valid goal, tie stability, interruptible vs locked goals.
+- `FMobMemoryBank`: expiring actor/location memories.
+- `TickAIStateMachine` now builds candidates from memory and range instead of hard-coded
+  transitions; existing Chase/Attack/Flee/Explode/Wander functions execute the selected goal.
+- Perception refresh staggered per mob; default target memory 5 s.
+- Five `MinecraftDeWish.AI.*` tests pass; full suite **33/33**.
+- Still deferred: shared sensor broadphase, typed multi-sensor rates, Brain activities/ schedules,
+  last-seen pathing, StateTree task migration, and server-authoritative perception.
 
 ### Reference
 
