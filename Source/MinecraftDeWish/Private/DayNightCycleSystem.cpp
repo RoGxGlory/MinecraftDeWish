@@ -1,18 +1,43 @@
-#include "DayNightCycleSystem.h"
+﻿#include "DayNightCycleSystem.h"
 #include "Components/LightComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "CelestialVaultDaySequenceActor.h"
 #include "Engine/Scene.h"
+#include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "HAL/IConsoleManager.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #include "Materials/MaterialInterface.h"
 #include "GameFramework/Actor.h"
 #include "WorldGenerator.h"
+#include "Weather/WeatherParticleFieldComponent.h"
 #include "Simulation/WorldSimulationSubsystem.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMinecraftDeWish, Log, All);
+
+namespace
+{
+	TAutoConsoleVariable<int32> CVarForceWeatherVisuals(
+		TEXT("mdw.Env.ForceWeatherVisuals"),
+		0,
+		TEXT("Force rain/ash particles even when the player is covered (visual diagnostics)."),
+		ECVF_Default);
+}
 
 // Static per-state parameter table
 static FWeatherStateParams MakeWeatherParams(
@@ -69,6 +94,7 @@ void UDayNightCycleSystem::BeginPlay()
 	// Set initial weather timer
 	WeatherTimeRemaining = FMath::FRandRange(P.DurationMinSeconds, P.DurationMaxSeconds);
 
+	ResolveEnvironmentActors();
 	CreateEffectComponents();
 	UpdateEffects();
 }
@@ -111,6 +137,8 @@ void UDayNightCycleSystem::AdvanceSimulation(const float DeltaTime)
 		// Still update weather transitions even when paused? Keep transition running.
 	}
 
+	ElapsedSeconds += DeltaTime;
+
 	// Advance time
 	if (!bPauseCycle)
 	{
@@ -126,7 +154,8 @@ void UDayNightCycleSystem::AdvanceSimulation(const float DeltaTime)
 			UE_LOG(LogMinecraftDeWish, Log, TEXT("DayNightCycle: Day %d has begun."), DayCount);
 		}
 
-		// Detect day/night transitions -> trigger weather re-roll
+		// Detect day/night transitions. The weather deliberately does NOT re-roll here:
+		// it runs its own timer so rain, fog or ash can happen at any hour.
 		const bool bCurrentlyDay = IsDay();
 		if (bCurrentlyDay != bWasDay)
 		{
@@ -135,9 +164,6 @@ void UDayNightCycleSystem::AdvanceSimulation(const float DeltaTime)
 
 			UE_LOG(LogMinecraftDeWish, Log, TEXT("DayNightCycle: %s (Day %d, Time: %.3f)"),
 				bCurrentlyDay ? TEXT("SUNRISE") : TEXT("SUNSET"), DayCount, TimeOfDay);
-
-			// Weather change at boundary: pick a new weather state
-			SelectNewWeather();
 		}
 	}
 
@@ -145,24 +171,416 @@ void UDayNightCycleSystem::AdvanceSimulation(const float DeltaTime)
 	UpdateWeather(DeltaTime);
 }
 
+void UDayNightCycleSystem::ResolveEnvironmentActors()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// Epic's Celestial Vault (UE 5.8) is a complete environment: sun, moon, atmosphere,
+	// sky light, height fog, volumetric clouds and a star field. When it is present it owns
+	// those systems, and this component only drives its clock plus the weather fog override.
+	for (TActorIterator<ACelestialVaultDaySequenceActor> It(World); It; ++It)
+	{
+		VaultActor = *It;
+		break;
+	}
+
+	if (VaultActor)
+	{
+		SkyAtmosphereComponent = VaultActor->SkyAtmosphereComponent;
+		SkyLightComponent = VaultActor->SkyLightComponent;
+		HeightFogComponent = VaultActor->ExponentialHeightFogComponent;
+
+		// The simulation clock is authoritative (ADR-0020), so the vault must not run its own.
+		VaultActor->SetRunDayCycle(false);
+		LastVaultHours = GetHours24();
+		VaultActor->SetTimeOfDay(LastVaultHours);
+
+		// The day sequence rewrites fog properties on every update; re-apply the weather after it.
+		VaultActor->GetOnDaySequenceUpdate().AddUObject(
+			this, &UDayNightCycleSystem::OnVaultSequenceUpdate);
+
+		// Project-level star/deep-sky look: brighter, slightly larger stars than the plugin
+		// defaults, which are tuned for physical night exposure.
+		if (UMaterialInterface* StarMaterial = LoadObject<UMaterialInterface>(
+			nullptr, TEXT("/Game/Weather/MI_MdwStars.MI_MdwStars")))
+		{
+			if (VaultActor->StarsComponent)
+			{
+				VaultActor->StarsComponent->SetMaterial(0, StarMaterial);
+			}
+		}
+		if (UMaterialInterface* DeepSkyMaterial = LoadObject<UMaterialInterface>(
+			nullptr, TEXT("/Game/Weather/MI_MdwDeepSky.MI_MdwDeepSky")))
+		{
+			if (VaultActor->DeepSkyComponent)
+			{
+				VaultActor->DeepSkyComponent->SetMaterial(0, DeepSkyMaterial);
+			}
+		}
+
+		// The vault ships its own unbound post-process volume whose auto-exposure spans -2..20 EV.
+		// Both volumes blend, and that was winning over the level's fixed exposure, so the night
+		// scene was exposed like daylight. ApplyExposure pins both volumes to one fixed EV100.
+		ApplyExposure(DayExposureEV100);
+
+		// Disable the legacy standalone environment actors so the level does not render
+		// two suns, two sky lights or two fog layers on top of the vault.
+		int32 DisabledActors = 0;
+		for (TActorIterator<ADirectionalLight> It(World); It; ++It)
+		{
+			// SetActorHiddenInGame does not switch a light off; zero the intensity too.
+			if (ULightComponent* LegacySun = It->GetLightComponent())
+			{
+				LegacySun->SetIntensity(0.0f);
+				LegacySun->SetVisibility(false);
+			}
+			It->SetActorHiddenInGame(true);
+			++DisabledActors;
+		}
+		for (TActorIterator<ASkyLight> It(World); It; ++It)
+		{
+			if (USkyLightComponent* LegacySkyLight = It->GetLightComponent())
+			{
+				LegacySkyLight->SetIntensity(0.0f);
+				LegacySkyLight->SetVisibility(false);
+			}
+			It->SetActorHiddenInGame(true);
+			++DisabledActors;
+		}
+		for (TActorIterator<ASkyAtmosphere> It(World); It; ++It)
+		{
+			if (USkyAtmosphereComponent* LegacyAtmosphere = It->GetComponent())
+			{
+				LegacyAtmosphere->SetVisibility(false);
+			}
+			It->SetActorHiddenInGame(true);
+			++DisabledActors;
+		}
+		for (TActorIterator<AExponentialHeightFog> It(World); It; ++It)
+		{
+			if (UExponentialHeightFogComponent* LegacyFog = It->GetComponent())
+			{
+				LegacyFog->SetVisibility(false);
+			}
+			It->SetActorHiddenInGame(true);
+			++DisabledActors;
+		}
+		for (TActorIterator<AVolumetricCloud> It(World); It; ++It)
+		{
+			if (UVolumetricCloudComponent* LegacyClouds = It->FindComponentByClass<UVolumetricCloudComponent>())
+			{
+				LegacyClouds->SetVisibility(false);
+			}
+			It->SetActorHiddenInGame(true);
+			++DisabledActors;
+		}
+
+		UE_LOG(LogMinecraftDeWish, Display,
+			TEXT("DayNight: Celestial Vault (%s) owns the sky; legacy environment actors disabled: %d."),
+			*VaultActor->GetName(),
+			DisabledActors);
+	}
+
+	if (!VaultActor && !SunLightActor)
+	{
+		for (TActorIterator<ADirectionalLight> It(World); It; ++It)
+		{
+			SunLightActor = *It;
+			break;
+		}
+	}
+
+	if (!VaultActor && !SkyLightActor)
+	{
+		for (TActorIterator<ASkyLight> It(World); It; ++It)
+		{
+			SkyLightActor = *It;
+			SkyLightComponent = It->GetLightComponent();
+			break;
+		}
+	}
+
+	if (!VaultActor && !HeightFogActor)
+	{
+		for (TActorIterator<AExponentialHeightFog> It(World); It; ++It)
+		{
+			HeightFogActor = *It;
+			HeightFogComponent = It->GetComponent();
+			break;
+		}
+	}
+
+	if (!VaultActor && !SkyAtmosphereActor)
+	{
+		for (TActorIterator<ASkyAtmosphere> It(World); It; ++It)
+		{
+			SkyAtmosphereActor = *It;
+			SkyAtmosphereComponent = It->GetComponent();
+			break;
+		}
+	}
+
+	if (SkyAtmosphereComponent && !VaultActor)
+	{
+		// The shipped map carries a magenta Rayleigh color (green channel = 0), which renders a
+		// permanent pink sky. Restore a physically plausible blue atmosphere at runtime.
+		SkyAtmosphereComponent->SetRayleighScatteringScale(0.0331f);
+		SkyAtmosphereComponent->SetRayleighScattering(FLinearColor(0.175f, 0.410f, 1.0f));
+		SkyAtmosphereComponent->SetMieScatteringScale(0.003996f);
+		SkyAtmosphereComponent->SetMieScattering(FLinearColor(1.0f, 1.0f, 1.0f));
+	}
+
+	bool bHasSkyAtmosphere = false;
+	for (TActorIterator<ASkyAtmosphere> It(World); It; ++It)
+	{
+		bHasSkyAtmosphere = true;
+		break;
+	}
+
+	if (bHasSkyAtmosphere || VaultActor)
+	{
+		for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+		{
+			UStaticMeshComponent* MeshComponent = It->GetStaticMeshComponent();
+			const UStaticMesh* Mesh = MeshComponent ? MeshComponent->GetStaticMesh() : nullptr;
+			if (Mesh && Mesh->GetName().Contains(TEXT("SkySphere")))
+			{
+				// The vault brings its own deep sky; without it the sphere is a static
+				// placeholder that we simply hide rather than drive.
+				It->SetActorHiddenInGame(true);
+				UE_LOG(LogMinecraftDeWish, Display,
+					TEXT("DayNight: legacy sky sphere (%s) hidden."), *It->GetName());
+				break;
+			}
+		}
+	}
+
+	if (RainNiagaraSystem.IsNull())
+	{
+		RainNiagaraSystem = TSoftObjectPtr<UNiagaraSystem>(
+			FSoftObjectPath(TEXT("/Game/Weather/NS_Rain.NS_Rain")));
+	}
+	if (AshNiagaraSystem.IsNull())
+	{
+		AshNiagaraSystem = TSoftObjectPtr<UNiagaraSystem>(
+			FSoftObjectPath(TEXT("/Game/Weather/NS_AshStorm.NS_AshStorm")));
+	}
+
+	UE_LOG(LogMinecraftDeWish, Display,
+		TEXT("DayNight environment: sun=%s sky=%s fog=%s rain=%s ash=%s"),
+		SunLightActor ? *SunLightActor->GetName() : TEXT("MISSING"),
+		SkyLightActor ? *SkyLightActor->GetName() : TEXT("MISSING"),
+		HeightFogActor ? *HeightFogActor->GetName() : TEXT("MISSING"),
+		RainNiagaraSystem.IsNull() ? TEXT("MISSING") : TEXT("set"),
+		AshNiagaraSystem.IsNull() ? TEXT("MISSING") : TEXT("set"));
+}
+
+FLinearColor UDayNightCycleSystem::GetSunColor() const
+{
+	if (IsNight())
+	{
+		return FLinearColor(0.16f, 0.24f, 0.48f);
+	}
+
+	const float DistanceToHorizon = FMath::Min(TimeOfDay, FMath::Abs(TimeOfDay - 0.5f));
+	const float Warmth = FMath::Clamp(1.0f - DistanceToHorizon / 0.10f, 0.0f, 1.0f);
+	return FMath::Lerp(
+		FLinearColor(1.0f, 0.96f, 0.86f),
+		FLinearColor(1.0f, 0.42f, 0.16f),
+		Warmth);
+}
+
 void UDayNightCycleSystem::UpdateSunRotation()
 {
+	if (VaultActor)
+	{
+		// The vault computes sun, moon, atmosphere and clouds from its own ephemeris; we only
+		// need to feed it the authoritative simulation time.
+		const float Hours = GetHours24();
+		if (LastVaultHours < 0.0f || FMath::Abs(Hours - LastVaultHours) > (1.0f / 60.0f))
+		{
+			LastVaultHours = Hours;
+			VaultActor->SetTimeOfDay(Hours);
+
+			// The vault keeps its directional sun at full intensity even after the ephemeris
+			// pushes it below the horizon, which lights the world as if it were daytime. Fade it
+			// out with the sun elevation so night really is dark.
+			const float Elevation = VaultActor->SunLightComponent
+				? -VaultActor->SunLightComponent->GetComponentRotation().Pitch
+				: 0.0f;
+			const float DayFactor = FMath::Clamp((Elevation + 3.0f) / 12.0f, 0.0f, 1.0f);
+
+			if (UDirectionalLightComponent* SunComponent = VaultActor->SunLightComponent)
+			{
+				const float SunFade = FMath::Clamp(Elevation / 8.0f, 0.0f, 1.0f);
+				// Weather dims the sun (overcast, rain, fog, ash) independently of the clock.
+				const float WeatherDim = FMath::Clamp(CurrentAmbientLightFactor, 0.05f, 1.0f);
+				SunComponent->SetIntensity(VaultActor->SunLightIntensity * SunFade * WeatherDim);
+			}
+
+			// Physical moonlight (0.1 lux) leaves the world pitch black; use a stylised value
+			// while the sun is down so the night stays readable, as in a shader pack.
+			if (UDirectionalLightComponent* MoonComponent = VaultActor->MoonLightComponent)
+			{
+				MoonComponent->SetIntensity(FMath::Lerp(NightMoonLightIntensity, 0.0f, DayFactor));
+			}
+
+			// Volumetric clouds are lit by the sun and would hide the star field at night.
+			if (UVolumetricCloudComponent* CloudComponent =
+				VaultActor->FindComponentByClass<UVolumetricCloudComponent>())
+			{
+				CloudComponent->SetVisibility(DayFactor > 0.05f);
+			}
+
+			ApplyExposure(FMath::Lerp(NightExposureEV100, DayExposureEV100, DayFactor));
+		}
+		return;
+	}
+
 	if (!SunLightActor)
 	{
 		return;
 	}
 
-	const float Pitch = GetSunPitchAngle();
-	SunLightActor->SetActorRotation(FRotator(Pitch, -90.0f, 0.0f));
+	// Keep the directional light on a legal day arc. Without the clamp, night wraps the pitch
+	// below the horizon and the SkyAtmosphere can white-out the frame.
+	const float SolarAngle = TimeOfDay * 2.0f * PI;
+	const float Pitch = FMath::Min(-FMath::Sin(SolarAngle) * 90.0f, 0.0f);
+	const float Yaw = FMath::Fmod(TimeOfDay * 360.0f - 90.0f, 360.0f);
+	SunLightActor->SetActorRotation(FRotator(Pitch, Yaw, 0.0f));
 
+	const bool bSunVisible = IsDay() && GetSkyLightIntensity() > 0.01f;
+	const float SunIntensity = bSunVisible ? 3.5f * GetSkyLightIntensity() : 0.0f;
+	const FLinearColor SunColor = GetSunColor();
 	TArray<UActorComponent*> LightComps;
 	SunLightActor->GetComponents(ULightComponent::StaticClass(), LightComps);
 	for (UActorComponent* Comp : LightComps)
 	{
 		if (ULightComponent* Light = Cast<ULightComponent>(Comp))
 		{
-			Light->SetIntensity(GetSkyLightIntensity() * CurrentAmbientLightFactor * 10.0f);
+			Light->SetVisibility(bSunVisible);
+			Light->SetIntensity(SunIntensity);
+			Light->SetLightColor(SunColor, /*bSRGB=*/false);
 		}
+	}
+
+	if (SkyLightComponent)
+	{
+		SkyLightComponent->SetIntensity(FMath::Max(0.08f, GetSkyLightIntensity() * 1.2f));
+		SkyLightComponent->SetLightColor(
+			IsNight()
+				? FLinearColor(0.22f, 0.30f, 0.52f)
+				: FLinearColor(1.0f, 1.0f, 1.0f));
+	}
+}
+
+void UDayNightCycleSystem::OnVaultSequenceUpdate()
+{
+	// Broadcast right after the day sequence evaluated its tracks, so the weather values
+	// written here are the ones used for the frame that is about to render.
+	ApplyFogToComponent();
+}
+
+void UDayNightCycleSystem::ApplyExposure(const float EV100)
+{
+	TArray<FPostProcessSettings*> Volumes;
+
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<APostProcessVolume> It(World); It; ++It)
+		{
+			Volumes.Add(&It->Settings);
+		}
+	}
+	if (VaultActor && VaultActor->GlobalPostProcessVolume)
+	{
+		Volumes.Add(&VaultActor->GlobalPostProcessVolume->Settings);
+	}
+
+	for (FPostProcessSettings* Settings : Volumes)
+	{
+		if (!Settings)
+		{
+			continue;
+		}
+		// Eye adaptation is disabled when Min == Max, which gives a stable, art-directed look.
+		Settings->bOverride_AutoExposureMinBrightness = true;
+		Settings->bOverride_AutoExposureMaxBrightness = true;
+		Settings->AutoExposureMinBrightness = EV100;
+		Settings->AutoExposureMaxBrightness = EV100;
+	}
+}
+
+float UDayNightCycleSystem::GetHours24() const
+{
+	// TimeOfDay 0.0 == 06:00, 0.25 == 12:00, 0.5 == 18:00, 0.75 == 00:00.
+	return FMath::Fmod(TimeOfDay * 24.0f + 6.0f, 24.0f);
+}
+
+void UDayNightCycleSystem::ApplyFogToComponent()
+{
+	if (!HeightFogComponent)
+	{
+		return;
+	}
+
+	float Density = 0.002f + FMath::Square(CurrentFogDensity) * 0.30f;
+	if (IsNight())
+	{
+		Density *= 1.4f;
+	}
+
+	// Slow, weather-independent drift so fog banks form and dissipate on their own, at any
+	// hour, instead of being a flat per-state constant.
+	if (FogVariation > 0.0f)
+	{
+		const float NoiseA = FMath::Sin(ElapsedSeconds * 0.11f);
+		const float NoiseB = FMath::Sin(ElapsedSeconds * 0.037f + 2.1f);
+		const float Noise = 0.5f + 0.25f * (NoiseA + NoiseB);
+		Density *= FMath::Max(0.0f, 1.0f + FogVariation * (Noise - 0.5f) * 2.0f);
+	}
+
+	const float PreviousDensity = HeightFogComponent->FogDensity;
+	HeightFogComponent->SetFogDensity(Density);
+	HeightFogComponent->SetFogHeightFalloff(0.05f);
+	HeightFogComponent->SetStartDistance(0.0f);
+	HeightFogComponent->SetFogMaxOpacity(1.0f);
+
+	// With the vault, the day sequence art-directs the fog colour per time of day; only the
+	// density belongs to the weather system. Without it, we own the colour too.
+	if (!VaultActor)
+	{
+		FLinearColor FogColor = IsNight()
+			? FLinearColor(0.025f, 0.035f, 0.065f)
+			: FLinearColor(0.34f, 0.41f, 0.50f);
+		if (CurrentWeather == EWeatherState::Rain)
+		{
+			FogColor = FLinearColor(0.16f, 0.19f, 0.23f);
+		}
+		else if (CurrentWeather == EWeatherState::AshStorm)
+		{
+			FogColor = FLinearColor(0.20f, 0.16f, 0.13f);
+		}
+		else if (CurrentWeather == EWeatherState::Fog)
+		{
+			FogColor = FLinearColor(0.46f, 0.50f, 0.55f);
+		}
+		HeightFogComponent->SetFogInscatteringColor(FogColor);
+	}
+
+	if (!FMath::IsNearlyEqual(PreviousDensity, Density, 0.005f))
+	{
+		UE_LOG(LogMinecraftDeWish, Display,
+			TEXT("Fog density %.3f -> %.3f (weather weight %.2f, night=%s, mobility=%d)"),
+			PreviousDensity,
+			Density,
+			CurrentFogDensity,
+			IsNight() ? TEXT("true") : TEXT("false"),
+			static_cast<int32>(HeightFogComponent->Mobility));
 	}
 }
 
@@ -222,6 +640,7 @@ void UDayNightCycleSystem::SetTimeOfDay(float NewTime)
 	TimeOfDay = FMath::Fmod(FMath::Max(0.0f, NewTime), 1.0f);
 	bWasDay = IsDay();
 	UpdateSunRotation();
+	UpdateEffects();
 }
 
 // ==================== WEATHER ====================
@@ -326,13 +745,13 @@ EWeatherState UDayNightCycleSystem::PickWeightedWeather() const
 	Add(EWeatherState::Fog, 0.20f);
 	Add(EWeatherState::AshStorm, AshStormProbability);
 
-	// Time of day modifiers
+	// Time of day modifiers (weights only: every weather can happen at any hour)
 	for (FCandidate& C : Candidates)
 	{
 		if (IsDay())
 		{
 			if (C.State == EWeatherState::Clear) C.Weight *= 2.0f;
-			if (C.State == EWeatherState::AshStorm) C.Weight = 0.0f;
+			if (C.State == EWeatherState::AshStorm) C.Weight *= 0.15f;
 		}
 		else
 		{
@@ -437,10 +856,12 @@ void UDayNightCycleSystem::SetWeather(EWeatherState NewWeather, bool bImmediate)
 		CurrentMobSpawnRateMultiplier = P.MobSpawnRate;
 		CurrentMobAggressionMultiplier = P.MobAggression;
 		OnWeatherChanged.Broadcast(static_cast<int32>(CurrentWeather), static_cast<int32>(OldWeather));
+		UpdateEffects();
 	}
 	else
 	{
 		StartTransition(NewWeather);
+		UpdateEffects();
 	}
 }
 
@@ -473,36 +894,65 @@ void UDayNightCycleSystem::CreateEffectComponents()
 		}
 	}
 
-	// Rain Niagara component
-	UNiagaraSystem* RainSys = RainNiagaraSystem.LoadSynchronous();
-	if (!RainNiagaraComponent && RainSys)
+	if (!RainField)
 	{
-		RainNiagaraComponent = NewObject<UNiagaraComponent>(Owner, TEXT("WeatherRainNiagara"));
-		if (RainNiagaraComponent)
+		RainField = NewObject<UWeatherParticleFieldComponent>(Owner, TEXT("WeatherRainField"));
+		if (RainField)
 		{
-			Owner->AddInstanceComponent(RainNiagaraComponent);
-			RainNiagaraComponent->RegisterComponent();
-			RainNiagaraComponent->SetAsset(RainSys);
-			RainNiagaraComponent->Deactivate();
+			Owner->AddInstanceComponent(RainField);
+			RainField->RegisterComponent();
+			if (USceneComponent* RootComponent = Owner->GetRootComponent())
+			{
+				RainField->AttachToComponent(
+					RootComponent,
+					FAttachmentTransformRules::KeepWorldTransform);
+			}
+			RainField->InitializeField(
+				/*Count=*/520,
+				/*Radius=*/1600.0f,
+				/*Height=*/1400.0f,
+				/*MinSpeed=*/2200.0f,
+				/*MaxSpeed=*/3200.0f,
+				/*Width=*/2.0f,
+				/*Length=*/90.0f,
+				FLinearColor(0.22f, 0.30f, 0.45f, 0.45f),
+				/*bAsh=*/false,
+				/*Seed=*/0x51A7u);
 		}
 	}
 
-	UNiagaraSystem* AshSys = AshNiagaraSystem.LoadSynchronous();
-	if (!AshNiagaraComponent && AshSys)
+	if (!AshField)
 	{
-		AshNiagaraComponent = NewObject<UNiagaraComponent>(Owner, TEXT("WeatherAshNiagara"));
-		if (AshNiagaraComponent)
+		AshField = NewObject<UWeatherParticleFieldComponent>(Owner, TEXT("WeatherAshField"));
+		if (AshField)
 		{
-			Owner->AddInstanceComponent(AshNiagaraComponent);
-			AshNiagaraComponent->RegisterComponent();
-			AshNiagaraComponent->SetAsset(AshSys);
-			AshNiagaraComponent->Deactivate();
+			Owner->AddInstanceComponent(AshField);
+			AshField->RegisterComponent();
+			if (USceneComponent* RootComponent = Owner->GetRootComponent())
+			{
+				AshField->AttachToComponent(
+					RootComponent,
+					FAttachmentTransformRules::KeepWorldTransform);
+			}
+			AshField->InitializeField(
+				/*Count=*/120,
+				/*Radius=*/1200.0f,
+				/*Height=*/1000.0f,
+				/*MinSpeed=*/70.0f,
+				/*MaxSpeed=*/140.0f,
+				/*Width=*/2.0f,
+				/*Length=*/3.0f,
+				FLinearColor(0.30f, 0.18f, 0.08f, 0.25f),
+				/*bAsh=*/true,
+				/*Seed=*/0xA5A5u);
 		}
 	}
 }
 
 void UDayNightCycleSystem::DestroyEffectComponents()
 {
+	if (RainField) { RainField->DestroyComponent(); RainField = nullptr; }
+	if (AshField) { AshField->DestroyComponent(); AshField = nullptr; }
 	if (RainNiagaraComponent) { RainNiagaraComponent->DestroyComponent(); RainNiagaraComponent = nullptr; }
 	if (AshNiagaraComponent) { AshNiagaraComponent->DestroyComponent(); AshNiagaraComponent = nullptr; }
 	if (FogPostProcessComponent) { FogPostProcessComponent->DestroyComponent(); FogPostProcessComponent = nullptr; }
@@ -510,7 +960,8 @@ void UDayNightCycleSystem::DestroyEffectComponents()
 
 void UDayNightCycleSystem::UpdateEffects()
 {
-	// Indoor detection: suppress rain/ash particles when the player is not exposed to sky
+	FVector PlayerLocation = FVector::ZeroVector;
+	bool bHasPlayer = false;
 	bool bPlayerExposedToSky = true;
 	if (AWorldGenerator* WG = Cast<AWorldGenerator>(GetOwner()))
 	{
@@ -520,12 +971,12 @@ void UDayNightCycleSystem::UpdateEffects()
 			{
 				if (APawn* Pawn = PC->GetPawn())
 				{
-					const FVector Loc = Pawn->GetActorLocation();
+					PlayerLocation = Pawn->GetActorLocation();
+					bHasPlayer = true;
 					const float BS = WG->BlockScale;
-					const int32 VX = FMath::FloorToInt(Loc.X / BS);
-					const int32 VY = FMath::FloorToInt(Loc.Y / BS);
-					const int32 VZ = FMath::FloorToInt(Loc.Z / BS);
-					bPlayerExposedToSky = true;
+					const int32 VX = FMath::FloorToInt(PlayerLocation.X / BS);
+					const int32 VY = FMath::FloorToInt(PlayerLocation.Y / BS);
+					const int32 VZ = FMath::FloorToInt(PlayerLocation.Z / BS);
 					for (int32 Z = VZ + 1; Z < WG->ChunkHeight; ++Z)
 					{
 						uint8 BlockID = 0;
@@ -539,8 +990,16 @@ void UDayNightCycleSystem::UpdateEffects()
 			}
 		}
 	}
+	if (CVarForceWeatherVisuals.GetValueOnGameThread() != 0)
+	{
+		bPlayerExposedToSky = true;
+	}
 
-	// Fog post-process weight
+	// Destination fog is the real ExponentialHeightFog component. With the Celestial Vault it
+	// lives on the vault actor, and the day sequence keeps writing to it, so the weather is
+	// re-applied from OnVaultSequenceUpdate after each sequence evaluation.
+	ApplyFogToComponent();
+
 	if (FogPostProcessComponent)
 	{
 		FogPostProcessComponent->BlendWeight = CurrentFogDensity;
@@ -554,55 +1013,82 @@ void UDayNightCycleSystem::UpdateEffects()
 		}
 	}
 
-	// Rain particles (intensity lerped across transitions)
-	if (RainNiagaraComponent)
+	const float FromRain = (CurrentWeather == EWeatherState::Rain) ? 1.0f : 0.0f;
+	const float ToRain = (TargetWeather == EWeatherState::Rain) ? 1.0f : 0.0f;
+	const float RainFactor = bWeatherTransitioning
+		? FMath::Lerp(FromRain, ToRain, WeatherTransitionAlpha)
+		: FromRain;
+	if (RainField)
 	{
-		const float FromRain = (CurrentWeather == EWeatherState::Rain) ? 1.0f : 0.0f;
-		const float ToRain = (TargetWeather == EWeatherState::Rain) ? 1.0f : 0.0f;
-		const float RainFactor = bWeatherTransitioning
-			? FMath::Lerp(FromRain, ToRain, WeatherTransitionAlpha)
-			: FromRain;
-		if (RainFactor > 0.0f && bPlayerExposedToSky)
+		if (bHasPlayer)
 		{
-			if (!RainNiagaraComponent->IsActive())
-			{
-				RainNiagaraComponent->Activate(true);
-			}
-			RainNiagaraComponent->SetFloatParameter(FName("SpawnRate"), static_cast<float>(RainParticleRate) * RainFactor);
+			RainField->SetWorldLocation(PlayerLocation + FVector(0.0f, 0.0f, 100.0f));
 		}
-		else
-		{
-			if (RainNiagaraComponent->IsActive())
-			{
-				RainNiagaraComponent->Deactivate();
-			}
-		}
+		RainField->SetFieldActive(RainFactor > 0.0f && bPlayerExposedToSky && bHasPlayer);
 	}
 
-	// Ash particles (intensity lerped across transitions)
-	if (AshNiagaraComponent)
+	const float FromAsh = (CurrentWeather == EWeatherState::AshStorm) ? 1.0f : 0.0f;
+	const float ToAsh = (TargetWeather == EWeatherState::AshStorm) ? 1.0f : 0.0f;
+	const float AshFactor = bWeatherTransitioning
+		? FMath::Lerp(FromAsh, ToAsh, WeatherTransitionAlpha)
+		: FromAsh;
+	if (AshField)
 	{
-		const float FromAsh = (CurrentWeather == EWeatherState::AshStorm) ? 1.0f : 0.0f;
-		const float ToAsh = (TargetWeather == EWeatherState::AshStorm) ? 1.0f : 0.0f;
-		const float AshFactor = bWeatherTransitioning
-			? FMath::Lerp(FromAsh, ToAsh, WeatherTransitionAlpha)
-			: FromAsh;
-		if (AshFactor > 0.0f && bPlayerExposedToSky)
+		if (bHasPlayer)
 		{
-			if (!AshNiagaraComponent->IsActive())
-			{
-				AshNiagaraComponent->Activate(true);
-			}
-			AshNiagaraComponent->SetFloatParameter(FName("SpawnRate"), static_cast<float>(AshParticleRate) * AshFactor);
+			AshField->SetWorldLocation(PlayerLocation + FVector(0.0f, 0.0f, 100.0f));
 		}
-		else
-		{
-			if (AshNiagaraComponent->IsActive())
-			{
-				AshNiagaraComponent->Deactivate();
-			}
-		}
+		AshField->SetFieldActive(AshFactor > 0.0f && bPlayerExposedToSky && bHasPlayer);
 	}
+}
+
+namespace
+{
+	UDayNightCycleSystem* FindDayNightSystem(UWorld* World)
+	{
+		if (!World)
+		{
+			return nullptr;
+		}
+		for (TActorIterator<AWorldGenerator> It(World); It; ++It)
+		{
+			if (UDayNightCycleSystem* System = It->FindComponentByClass<UDayNightCycleSystem>())
+			{
+				return System;
+			}
+		}
+		return nullptr;
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs GSetTimeCommand(
+		TEXT("mdw.Env.SetTime"),
+		TEXT("Set time of day [0..1], e.g. 0.25 noon, 0.75 midnight."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(
+			[](const TArray<FString>& Args, UWorld* World)
+			{
+				UDayNightCycleSystem* System = FindDayNightSystem(World);
+				if (!System || Args.IsEmpty())
+				{
+					return;
+				}
+				System->SetTimeOfDay(FCString::Atof(*Args[0]));
+			}));
+
+	FAutoConsoleCommandWithWorldAndArgs GSetWeatherCommand(
+		TEXT("mdw.Env.SetWeather"),
+		TEXT("Set weather [0=Clear,1=Overcast,2=Rain,3=Fog,4=Ash] and optional immediate flag."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(
+			[](const TArray<FString>& Args, UWorld* World)
+			{
+				UDayNightCycleSystem* System = FindDayNightSystem(World);
+				if (!System || Args.IsEmpty())
+				{
+					return;
+				}
+				const int32 WeatherIndex = FMath::Clamp(FCString::Atoi(*Args[0]), 0, 4);
+				const bool bImmediate = Args.Num() > 1 ? FCString::Atoi(*Args[1]) != 0 : true;
+				System->SetWeather(static_cast<EWeatherState>(WeatherIndex), bImmediate);
+			}));
 }
 
 void UDayNightCycleSystem::EndPlay(const EEndPlayReason::Type EndPlayReason)

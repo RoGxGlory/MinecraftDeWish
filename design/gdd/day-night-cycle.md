@@ -64,17 +64,28 @@ not the primary feedback.
 - The cycle can be paused via `bPauseCycle`; while paused, time does not advance, but weather
   transitions continue to run.
 
-### 3.2 Sun Rotation
+### 3.2 Sun Rotation and Environment Binding
 
-- The `SunLightActor` (a Directional Light) is rotated each tick so its pitch tracks the
-  sun's position.
-- **Sun pitch angle:** `SunPitch = -TimeOfDay × 360°`
-  - `0°` at dawn (eastern horizon, `TimeOfDay = 0.0`)
-  - `-90°` at noon (zenith, `TimeOfDay = 0.25`)
-  - `-180°` at dusk (western horizon, `TimeOfDay = 0.5`)
-  - `-180° … -360°` during night (sun below the horizon, `TimeOfDay = 0.5–1.0`)
-- The sun's yaw (azimuth) is fixed at `-90°` (east–west axis); only pitch changes.
-- Directional-light intensity is driven by `GetSkyLightIntensity() × CurrentAmbientLightFactor × 10.0`.
+- At `BeginPlay`, the component resolves missing references by finding the level's
+  `DirectionalLight`, `SkyLight`, `SkyAtmosphere`, and `ExponentialHeightFog`. A static
+  `SM_SkySphere` is hidden when a `SkyAtmosphere` exists, so the atmosphere drives the sky.
+- **Solar arc:** `Pitch = min(-sin(TimeOfDay × 2π) × 90, 0)`,
+  `Yaw = TimeOfDay × 360 - 90`.
+  - `0°` pitch at dawn (`TimeOfDay = 0.0`) and dusk (`0.5`).
+  - `-90°` pitch at noon (`0.25`).
+  - Night pitch is clamped to the horizon and the sun is hidden.
+- Directional-light intensity: `3.5 × GetSkyLightIntensity()`, set to `0` at night.
+- Sun color warms toward sunrise/sunset and cools at night.
+- SkyLight intensity: `max(0.08, 1.2 × GetSkyLightIntensity())`; night color is blue.
+- The level's `SkyAtmosphere` Rayleigh color is corrected from magenta
+  `(0.161, 0, 0.2)` to blue `(0.175, 0.41, 1.0)`. Without this correction the sky is
+  permanently pink.
+- `ExponentialHeightFog` density:
+  `0.002 + CurrentFogDensity² × 0.30`, multiplied by `1.4` at night. Fog color follows
+  time and weather. Fog weight 0.8 gives density 0.194 by day / 0.272 at night, enough to
+  reduce actual view distance.
+- Rain and ash use `UWeatherParticleFieldComponent` instanced fields rather than the
+  renderer-less Niagara assets. Both follow the player and are suppressed under cover.
 
 ### 3.3 Sky Light Intensity
 
@@ -312,3 +323,54 @@ reaches zero. See `design/gdd/weather-system.md` for the full state table and fo
 - [ ] Surface mob spawning is measurably lower during day than during night.
 - [ ] Performance: cycle update costs < 0.1 ms per frame (tick interval 0.1 s, no per-frame heavy computation).
 - [ ] Pausing the cycle (`bPauseCycle`) stops time advancement but keeps weather transitions running.
+## 9. Sky and Exposure (Celestial Vault)
+
+Since 2026-12-07 the sky, sun, moon, atmosphere, sky light, fog and clouds are owned by an
+`ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault` + `DaySequence`), see ADR-0021.
+`UDayNightCycleSystem` remains the time authority and only pushes the clock into the vault.
+
+### 9.1 Clock mapping
+
+`Hours24 = fmod(TimeOfDay * 24 + 6, 24)` so that `TimeOfDay` 0.0 = 06:00, 0.25 = 12:00,
+0.5 = 18:00, 0.75 = 00:00. The time is pushed only when it changes by more than one in-game
+minute, to avoid warping the vault sequence every tick.
+
+### 9.2 Ownership split
+
+| System | Owns |
+| --- | --- |
+| `UDayNightCycleSystem` | clock, weather state machine, fog density, rain/ash fields, mob modifiers, exposure |
+| Celestial Vault | sun/moon direction and intensity, atmosphere, sky light capture, stars, deep sky, volumetric clouds |
+| Weather (`EWeatherState`) | fog density multiplier, particle rates, ambient factor |
+
+The legacy standalone sun, sky light, atmosphere, fog and volumetric cloud actors in the level are
+disabled at runtime (intensity zeroed / component visibility off), so only the vault lights the
+level.
+
+### 9.3 Formulas
+
+- Sun fade: `SunFade = clamp(SunElevation / 8, 0, 1)`, `SunIntensity = 120000 * SunFade`
+  (the vault keeps its sun at full intensity below the horizon otherwise).
+- Day factor: `DayFactor = clamp((SunElevation + 3) / 12, 0, 1)`.
+- Exposure: `EV100 = lerp(NightExposureEV100, DayExposureEV100, DayFactor)` applied to both the
+  level and the vault post-process volumes with `Min = Max` (eye adaptation disabled).
+- Moon: `MoonIntensity = lerp(NightMoonLightIntensity, 0, DayFactor)`.
+- Volumetric clouds are visible only when `DayFactor > 0.05`.
+
+### 9.4 Tuning knobs
+
+| Knob | Default | Range | Effect |
+| --- | --- | --- | --- |
+| `DayExposureEV100` | 13.5 | 8 - 18 | Brightness of the day. Higher = darker. |
+| `NightExposureEV100` | 7.0 | 2 - 14 | Brightness of the night. Higher = darker. |
+| `NightMoonLightIntensity` | 40 lux | 0 - 2000 | Stylised moonlight; physical moonlight (0.1 lux) is unreadable. |
+| `/Game/Weather/MI_MdwStars` | MagnitudeOffset -6, Size 2.4 | - | Star brightness and size. |
+| `/Game/Weather/MI_MdwDeepSky` | Background Intensity 1.6 | - | Deep sky / Milky Way intensity. |
+
+### 9.5 Acceptance Criteria (vault)
+
+- [ ] With the vault present, the level renders exactly one sun, one sky light and one fog layer.
+- [ ] Night shows stars and a dark blue sky; clouds are hidden while the sun is below the horizon.
+- [ ] Exposure stays fixed (no pumping) when the player looks at the sun or the sky.
+- [ ] Night ground luminance stays below ~10% of noon luminance at the same camera.
+- [ ] Removing the vault actor falls back to the legacy sun/atmosphere path without errors.

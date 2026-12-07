@@ -9,6 +9,16 @@ class UNiagaraComponent;
 class UPostProcessComponent;
 class UMaterialInterface;
 class UNiagaraSystem;
+class ASkyLight;
+class AExponentialHeightFog;
+class ASkyAtmosphere;
+class USkyLightComponent;
+class UExponentialHeightFogComponent;
+class UWeatherParticleFieldComponent;
+class AStaticMeshActor;
+class UMaterialInterface;
+class USkyAtmosphereComponent;
+class ACelestialVaultDaySequenceActor;
 
 /** Delegate for time-of-day changes (fired every in-game minute) */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnTimeChanged, float, TimeOfDay, bool, bIsDay);
@@ -117,6 +127,22 @@ public:
 	/** Reference to the directional light (sun) to rotate */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Settings")
 	AActor* SunLightActor = nullptr;
+
+	/** Fixed exposure (EV100) used at noon; the vault lights the level in physical units. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Exposure", meta = (ClampMin = "8.0", ClampMax = "18.0"))
+	float DayExposureEV100 = 13.5f;
+
+	/** Fixed exposure (EV100) used at night; lower values keep the night dark and moody. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Exposure", meta = (ClampMin = "2.0", ClampMax = "14.0"))
+	float NightExposureEV100 = 7.0f;
+
+	/** Stylised moon light intensity in lux while the sun is below the horizon. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Exposure", meta = (ClampMin = "0.0", ClampMax = "2000.0"))
+	float NightMoonLightIntensity = 40.0f;
+
+	/** Amplitude of the slow fog density drift (0 = fixed per weather, 0.8 = very variable). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weather|Fog", meta = (ClampMin = "0.0", ClampMax = "0.8"))
+	float FogVariation = 0.35f;
 
 	// ==================== WEATHER SETTINGS (TUNING KNOBS) ====================
 
@@ -308,7 +334,13 @@ private:
 	bool bWasDay = true;
 
 	void AdvanceSimulation(float DeltaTime);
+	void ResolveEnvironmentActors();
+	FLinearColor GetSunColor() const;
 	void UpdateSunRotation();
+	void ApplyFogToComponent();
+	void OnVaultSequenceUpdate();
+	void ApplyExposure(float EV100);
+	float GetHours24() const;
 	void UpdateWeather(float DeltaTime);
 	void SelectNewWeather();
 	float ComputeWeatherWeight(EWeatherState State) const;
@@ -321,7 +353,42 @@ private:
 	EWeatherState PickWeightedWeather() const;
 
 	UPROPERTY()
+	TObjectPtr<ASkyLight> SkyLightActor = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<AExponentialHeightFog> HeightFogActor = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<ASkyAtmosphere> SkyAtmosphereActor = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USkyAtmosphereComponent> SkyAtmosphereComponent = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USkyLightComponent> SkyLightComponent = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UExponentialHeightFogComponent> HeightFogComponent = nullptr;
+
+	UPROPERTY()
 	TObjectPtr<UPostProcessComponent> FogPostProcessComponent = nullptr;
+
+	/** Optional Epic Celestial Vault day sequence actor; when present it owns the sun,
+	 *  moon, atmosphere, sky light and volumetric clouds, and our clock drives its time. */
+	UPROPERTY()
+	TObjectPtr<ACelestialVaultDaySequenceActor> VaultActor = nullptr;
+
+	/** Last time (hours) pushed to the vault, to avoid warping its sequence every tick. */
+	float LastVaultHours = -1.0f;
+
+	UPROPERTY()
+	TObjectPtr<UWeatherParticleFieldComponent> RainField = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UWeatherParticleFieldComponent> AshField = nullptr;
+
+	/** Continuous simulation time, used to drift the fog without wall clocks. */
+	float ElapsedSeconds = 0.0f;
 
 	UPROPERTY()
 	TObjectPtr<UNiagaraComponent> RainNiagaraComponent = nullptr;

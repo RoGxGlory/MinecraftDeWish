@@ -127,3 +127,16 @@ restrictions.
 ---
 
 *Last updated: 2026-11-10. Owner: Technical Artist.*
+
+## Sky assets (2026-12-07)
+
+| Asset | Source | Licence | Use |
+| --- | --- | --- | --- |
+| `Content/Weather/T_MdwMilkyWay.uasset` | "The Sky in RGB" panorama, ESO (eso0932a), S. Brunier / ESO | CC BY 4.0 | `Background Texture` of `/Game/Weather/MI_MdwDeepSky` (deep-sky background: Milky Way band, Magellanic Clouds, nebulae) |
+
+Attribution requirement: credit "ESO/S. Brunier" in the credits screen or the about panel.
+The texture is the 6000x3000 JPEG served by `cdn.eso.org`, imported at 4096 max size, sRGB on.
+
+Discarded candidates (removed 2026-12-07): Fab pack "Nebula Space Forest Skybox HDRI" (CC BY) - the
+panorama is a full scene with trees, unusable as a sky; its HDR/JPEG imports and the procedural
+`M_NightSky` material were deleted.

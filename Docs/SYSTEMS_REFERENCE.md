@@ -282,8 +282,20 @@ Manages planetary daylight progression, sunlight calculations and the weather st
   - `OnWeatherChanged(NewWeather, OldWeather)`
   - `OnWeatherTransitionStarted(FromWeather, ToWeather, Duration)`
   - `OnFogDensityChanged(FogDensity)`
-- **Effects**: manages a `UPostProcessComponent` (fog), and `UNiagaraComponent`s for rain/ash
-  (created at runtime from soft refs `FogPostProcessMaterial`, `RainNiagaraSystem`, `AshNiagaraSystem`).
+- **Environment binding**: resolves `DirectionalLight`, `SkyLight`, `SkyAtmosphere`, and
+  `ExponentialHeightFog` at BeginPlay when references are empty. Hides the static
+  `SM_SkySphere` when a SkyAtmosphere exists and corrects the map's magenta Rayleigh color.
+- **Lighting**: sun pitch/yaw follows `min(-sin(TimeOfDay*2π)*90, 0)` and `TimeOfDay*360-90`.
+  Sun intensity is `3.5 * GetSkyLightIntensity()` and the light is hidden at night. SkyLight
+  intensity is `max(0.08, 1.2 * GetSkyLightIntensity())`.
+- **Fog**: drives the real `ExponentialHeightFog` density
+  (`0.001 + CurrentFogDensity² * 0.05`, ×1.4 at night) and color.
+- **Rain/ash**: `UWeatherParticleFieldComponent` instanced fields follow the player, with
+  indoor suppression. The old Niagara components are not used by default.
+- **Visual audit**: `-VisualAudit` or `mdw.VisualAudit` captures noon, night, rain, fog, ash,
+  and mobs into `Saved/Screenshots/VisualAudit/`.
+- **Commands**: `mdw.Env.SetTime <0..1>`, `mdw.Env.SetWeather <0..4> [immediate]`,
+  `mdw.Env.ForceWeatherVisuals 0|1`.
 
 ---
 
@@ -323,6 +335,14 @@ Autonomous hostile creature pawn.
 - **Mob Types**: `Zombie`, `Skeleton`, `Spider`, `Creeper`.
 - **Key Functions**:
   - `static void GetMobTexturePaths(EMobType InType, FString& OutBaseColor, FString& OutNormal, FString& OutSpecular)`: Returns Patrix entity PBR texture paths.
+- **Navigation**: `Private/Navigation/VoxelPathfinder.cpp` provides bounded A* over floor voxels
+  with step-up 1, drop 3, diagonal corner checks, and partial paths. `ProcessChase` repaths every
+  0.45 s / 2 blocks, follows waypoints, jumps step-ups, and clears a stuck path after 0.8 s.
+  GDD: `design/gdd/mob-navigation.md`.
+- **Decision**: `FMobGoalScheduler` selects the highest-priority valid goal (Idle 0, Wander 10,
+  Chase 50, Attack 80, Flee 90, Explode 100). `FMobMemoryBank` keeps a 5 s target memory and
+  last-seen location. Perception refreshes are staggered every 0.2 s.
+  GDD: `design/gdd/mob-ai.md`.
 - **Key Behaviors**:
   - **Sunlight Burning**: Mobs with `bBurnsInSunlight` take 1 HP/s when exposed to open sky during daytime.
   - **Spider Wall Climbing**: Raycasts ahead; when obstructed by vertical blocks, applies upward vertical climbing velocity.
@@ -456,3 +476,43 @@ are recorded in ADR-0003.
   - Geometry offset — `const float Epsilon = 0.75f` in both mesh builders (compile-time, not a
     property). Raise it if z-fighting appears at extreme view distances.
   - `CurrentStage`, `VoxelCoord`, `BlockID` are `BlueprintReadOnly` for HUD/debug consumers.
+
+## Sky and Time-of-Day (Celestial Vault)
+
+- **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on
+  `DaySequence`). Enabled in `MinecraftDeWish.uproject` since 2026-12-07. See
+  `Docs/architecture/adr-0021-celestial-vault-sky.md`.
+- **Placement**: one instance in `/Game/FirstPerson/Lvl_FirstPersonTest` at the origin, configured
+  with `DSCA_CelestialVault`, `DT_HYGCatalog_10K`, `DT_SolarSystemPlanets`, latitude 48.85 /
+  longitude 2.35, `RunDayCycle = false`.
+- **What the vault owns**: sun and moon directional lights, `SkyAtmosphere`, `SkyLight`
+  (real-time capture), `ExponentialHeightFog`, `VolumetricCloud`, the deep-sky dome (`Is Sky`
+  material), the star instanced meshes and the moon disc.
+- **What `UDayNightCycleSystem` keeps**: the simulation clock, the weather state machine, fog
+  density, rain/ash fields, mob modifiers, and exposure.
+- **Clock bridge**: `Hours24 = fmod(TimeOfDay * 24 + 6, 24)` pushed through `SetTimeOfDay` when it
+  changes by more than one in-game minute (TimeOfDay 0.0 = 06:00).
+- **Legacy actors**: the level still contains a standalone `DirectionalLight`, `SkyLight`,
+  `SkyAtmosphere`, `ExponentialHeightFog`, `VolumetricCloud` and `SM_SkySphere`. They are disabled
+  at runtime when a vault is found (light intensity zeroed, light/fog/atmosphere/cloud components
+  hidden, sky sphere hidden). `SetActorHiddenInGame` alone does not switch a light off.
+- **Exposure**: both post-process volumes (level and the vault's own) are pinned to
+  `Min = Max = EV100`, lerped from `NightExposureEV100` (7.0) to `DayExposureEV100` (13.5) with the
+  sun elevation. Without this the vault's `-2..20 EV` auto range exposed night scenes like daylight.
+- **Sun / moon**: `SunIntensity = 120000 * clamp(Elevation / 8, 0, 1)`;
+  `MoonIntensity = lerp(NightMoonLightIntensity = 40, 0, DayFactor)`. Volumetric clouds are hidden
+  while `DayFactor <= 0.05` so stars stay visible.
+- **Look overrides** in `/Game/Weather`: `MI_MdwStars` (parent `MI_Stars`, MagnitudeOffset -6,
+  Global Size Factor 2.4), `MI_MdwDeepSky` (parent `MI_CelestialVault`, Background Intensity 1.6),
+  applied by `UDayNightCycleSystem::ResolveEnvironmentActors`.
+- **Diagnostics**: `-VisualAudit` captures `01-noon-clear`, `02-night-clear`, `03-noon-rain`,
+  `04-noon-fog`, `05-dusk-ash`, `06-mobs` into `Saved/Screenshots/VisualAudit` with a 5 s settle per
+  preset.
+
+### Mise a jour 2026-12-07 (ciel profond + meteo)
+- Fond de ciel : `MI_MdwDeepSky` utilise `T_MdwMilkyWay` (panorama ESO CC BY 4.0) comme
+  `Background Texture` ; `MI_MdwStars` (MI_Stars) rend les etoiles plus brillantes et plus grosses.
+- La meteo ne depend plus des transitions jour/nuit : elle tourne sur son propre minuteur, avec
+  pluie/fog/ash possibles a toute heure. Le soleil est attenue par `CurrentAmbientLightFactor`.
+- La densite de brouillard derive en continu (`FogVariation`) en plus de l'etat meteo.
+- `-NightRotate` verrouille la camera et capture 22:00/23:00/00:00/01:00 pour prouver la rotation du ciel.
