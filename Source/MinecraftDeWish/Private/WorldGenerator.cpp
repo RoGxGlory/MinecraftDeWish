@@ -1,4 +1,6 @@
 #include "WorldGenerator.h"
+#include "Simulation/WorldSimulationSubsystem.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ChunkActor.h"
 #include "BlockItemPickup.h"
 #include "ChaosBlockDestructionActor.h"
@@ -209,7 +211,12 @@ void AWorldGenerator::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AWorldGenerator::Tick(float DeltaTime)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator::Tick);
 	Super::Tick(DeltaTime);
+	if (UWorldSimulationSubsystem* Simulation = GetWorld()->GetSubsystem<UWorldSimulationSubsystem>())
+	{
+		Simulation->RecordLegacyExecution(ELegacySimulationProbe::WorldStreaming);
+	}
 
 	// Diagnostic counters describe this tick only; every measurement below accumulates into it.
 	LastFrameStats = FVoxelFrameStats();

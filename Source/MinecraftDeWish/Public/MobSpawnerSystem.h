@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "MobTypes.h"
+#include "Misc/Optional.h"
 #include "MobSpawnerSystem.generated.h"
 
 class AWorldGenerator;
@@ -15,13 +16,13 @@ class UDataTable;
  *
  * Manages hostile mob spawning and despawning around the player.
  *
- * Spawn Rules (matching Minecraft):
- * - Only spawn in dark areas (light level < 7, checked via torch proximity + sky exposure)
- * - Never spawn in direct light or within 5 blocks of a torch
- * - Spawn distance: 24-128 blocks from player
- * - Max mob cap: 20 hostile mobs within 128-block radius
- * - Despawn: mobs > 128 blocks from player are removed
- * - Spawn tick: every 2 seconds, attempt to spawn 1-4 mobs
+ * Spawn rules:
+ * - Per-category caps plus a per-player local cap.
+ * - Deterministic RNG derived from world seed, simulation tick, cycle, and player index.
+ * - Loaded-chunk surface scan with headroom validation; no predicted-height spawns.
+ * - Light range, torch proximity, distance band, group size, and weighted type table.
+ * - Despawn beyond the hard distance.
+ * - Spawn cycle: every 2 seconds, bounded attempts scaled by weather.
  */
 UCLASS(BlueprintType, Blueprintable, ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class MINECRAFTDEWISH_API UMobSpawnerSystem : public UActorComponent
@@ -59,6 +60,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MobSpawner|Settings")
 	bool bSpawningEnabled = true;
 
+	/** Category processed by this spawner. Additional categories can be added later. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MobSpawner|Settings")
+	EMobSpawnCategory ActiveSpawnCategory = EMobSpawnCategory::Monster;
+
+	/** Data-driven rules and weighted type table per category. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MobSpawner|Settings")
+	TArray<FMobSpawnCategorySettings> CategorySettings;
+
 	/** Reference to world generator */
 	UPROPERTY()
 	TWeakObjectPtr<AWorldGenerator> WorldGenerator;
@@ -73,9 +82,20 @@ public:
 	UFUNCTION(BlueprintPure, Category = "MobSpawner")
 	int32 GetActiveMobCount() const { return ActiveMobs.Num(); }
 
+	/** Count living mobs of a category within a horizontal radius of a world location. */
+	UFUNCTION(BlueprintPure, Category = "MobSpawner")
+	int32 GetActiveMobCountInCategory(
+		EMobSpawnCategory Category,
+		const FVector& Center,
+		float RadiusBlocks) const;
+
 	/** Calculates light level at a voxel position (0=pitch dark, 15=full sunlight) */
 	UFUNCTION(BlueprintPure, Category = "MobSpawner")
 	int32 CalculateLightLevel(const FIntVector& VoxelPos) const;
+
+	/** True for blocks a mob may stand on. Excludes water, foliage, glass, bedrock, and props. */
+	UFUNCTION(BlueprintPure, Category = "MobSpawner")
+	static bool IsSpawnableFloorBlock(uint8 BlockID);
 
 	/** Exposed for testing. */
 	bool IsValidSpawnSurface(int32 VoxelX, int32 VoxelY, int32 VoxelZ) const;
@@ -106,23 +126,50 @@ private:
 	TArray<TWeakObjectPtr<AMobCharacter>> ActiveMobs;
 
 	float SpawnTimer = 0.0f;
+	uint32 SpawnCycleIndex = 0;
+	FMobSpawnCycleRandom SpawnRandom;
 
-	/** Main spawn loop — find valid positions and spawn mobs */
+	/** Main spawn loop — find valid positions and spawn groups. */
 	void ProcessSpawnCycle();
 
-	/** Remove dead or despawned mobs from tracking */
+	/** Remove dead or despawned mobs from tracking. */
 	void CleanupMobs();
 
-	/** Despawn mobs too far from the player */
+	/** Despawn mobs too far from the player. */
 	void ProcessDespawn(const FVector& PlayerLocation);
 
-	/** Find a valid spawn position near the player */
-	bool FindValidSpawnPosition(const FVector& PlayerLocation, FVector& OutSpawnPosition) const;
+	/** Resolve the settings row for a category, or null. */
+	const FMobSpawnCategorySettings* FindSpawnSettings(EMobSpawnCategory Category) const;
 
-	/** Check if a voxel position is a valid spawn surface */
+	/** Find an anchor position in the configured distance band around the player. */
+	bool FindValidSpawnPosition(
+		const FVector& PlayerLocation,
+		const FMobSpawnCategorySettings& Settings,
+		FVector& OutSpawnPosition);
 
-	/** Check if area near a voxel has a torch */
+	/** Try a jittered column around an already validated anchor. */
+	bool FindSpawnPositionNear(
+		const FVector& Anchor,
+		const FMobSpawnCategorySettings& Settings,
+		FVector& OutSpawnPosition);
 
-	/** Pick a random mob type weighted by conditions */
-	EMobType PickRandomMobType() const;
+	/** Scan a loaded column for a standable floor with two air blocks above. */
+	bool FindSpawnSurfaceZ(int32 VoxelX, int32 VoxelY, int32& OutSurfaceZ) const;
+
+	/** Validate a column and convert its voxel surface to a world-space spawn location. */
+	bool ResolveSpawnColumn(
+		int32 VoxelX,
+		int32 VoxelY,
+		const FMobSpawnCategorySettings& Settings,
+		FVector& OutSpawnPosition) const;
+
+	/** Pick a type from the category weight table using the cycle RNG. */
+	EMobType PickMobTypeForCategory(const FMobSpawnCategorySettings& Settings);
+
+	/** Spawn implementation with an explicit deterministic yaw. */
+	AMobCharacter* SpawnMobWithYaw(
+		TSubclassOf<AMobCharacter> MobClass,
+		const FVector& Location,
+		float YawDegrees,
+		TOptional<EMobType> TypeOverride = {});
 };

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "VoxelDataTypes.h"
 #include "Engine/DataTable.h"
+#include "Math/RandomStream.h"
 #include "MobTypes.generated.h"
 
 class AMobCharacter;
@@ -17,6 +18,16 @@ enum class EMobType : uint8
 	Skeleton = 1 UMETA(DisplayName = "Skeleton"),
 	Spider   = 2 UMETA(DisplayName = "Spider"),
 	Creeper  = 3 UMETA(DisplayName = "Creeper")
+};
+
+/** Broad spawning category. Caps and placement rules are evaluated per category. */
+UENUM(BlueprintType)
+enum class EMobSpawnCategory : uint8
+{
+	Monster  = 0 UMETA(DisplayName = "Monster"),
+	Creature = 1 UMETA(DisplayName = "Creature"),
+	Ambient  = 2 UMETA(DisplayName = "Ambient"),
+	Water    = 3 UMETA(DisplayName = "Water")
 };
 
 /**
@@ -68,6 +79,9 @@ struct MINECRAFTDEWISH_API FMobDefinition
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob")
 	EMobType MobType = EMobType::Zombie;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Spawning")
+	EMobSpawnCategory SpawnCategory = EMobSpawnCategory::Monster;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Stats")
 	float MaxHealth = 20.0f;
@@ -187,4 +201,172 @@ struct MINECRAFTDEWISH_API FMobTableRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob")
 	TSubclassOf<AMobCharacter> MobClass;
+};
+
+/** Weighted mob type entry used by natural spawning. */
+USTRUCT(BlueprintType)
+struct MINECRAFTDEWISH_API FMobSpawnWeight
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning")
+	EMobType MobType = EMobType::Zombie;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning", meta = (ClampMin = "0.0"))
+	float Weight = 1.0f;
+};
+
+/**
+ * Design-time rules for one spawning category.
+ *
+ * Caps are evaluated in this order: global MaxMobCap, category MaxMobs, then per-player local cap.
+ * Defaults follow the current hostile ecology; passive categories can be added without changing
+ * the spawner code.
+ */
+USTRUCT(BlueprintType)
+struct MINECRAFTDEWISH_API FMobSpawnCategorySettings
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning")
+	EMobSpawnCategory Category = EMobSpawnCategory::Monster;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning", meta = (ClampMin = "0"))
+	int32 MaxMobs = 20;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning", meta = (ClampMin = "0"))
+	int32 LocalCap = 12;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning", meta = (ClampMin = "1.0"))
+	float LocalCapRadiusBlocks = 64.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning", meta = (ClampMin = "0"))
+	int32 SpawnAttemptsPerCycle = 4;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning", meta = (ClampMin = "1"))
+	int32 GroupSizeMin = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning", meta = (ClampMin = "1"))
+	int32 GroupSizeMax = 4;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning", meta = (ClampMin = "0", ClampMax = "15"))
+	int32 MinLightLevel = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning", meta = (ClampMin = "0", ClampMax = "15"))
+	int32 MaxLightLevel = 6;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning")
+	TArray<FMobSpawnWeight> TypeWeights;
+};
+
+/** Pure cap decision shared by runtime spawning and tests. */
+namespace MobSpawnLimits
+{
+	FORCEINLINE bool CanSpawnAnother(
+		const int32 TotalMobs,
+		const int32 CategoryMobs,
+		const int32 LocalCategoryMobs,
+		const int32 GlobalCap,
+		const FMobSpawnCategorySettings& Settings)
+	{
+		return TotalMobs < GlobalCap
+			&& CategoryMobs < Settings.MaxMobs
+			&& LocalCategoryMobs < Settings.LocalCap;
+	}
+}
+
+/**
+ * Deterministic random stream for one natural-spawn cycle.
+ *
+ * The seed combines world seed, authoritative simulation tick, cycle index, and player index.
+ * Workers are not involved; this is plain Game Thread value state.
+ */
+struct MINECRAFTDEWISH_API FMobSpawnCycleRandom
+{
+	FRandomStream Stream;
+
+	static int32 MakeSeed(
+		const int32 WorldSeed,
+		const uint64 SimulationTick,
+		const uint32 CycleIndex,
+		const int32 PlayerIndex)
+	{
+		const uint32 Seed = HashCombineFast(
+			HashCombineFast(GetTypeHash(WorldSeed), GetTypeHash(SimulationTick)),
+			HashCombineFast(GetTypeHash(CycleIndex), GetTypeHash(PlayerIndex)));
+		return static_cast<int32>(Seed);
+	}
+
+	void Initialize(
+		const int32 WorldSeed,
+		const uint64 SimulationTick,
+		const uint32 CycleIndex,
+		const int32 PlayerIndex)
+	{
+		Stream.Initialize(MakeSeed(WorldSeed, SimulationTick, CycleIndex, PlayerIndex));
+	}
+
+	EMobType PickWeightedType(const TArray<FMobSpawnWeight>& Weights)
+	{
+		float TotalWeight = 0.0f;
+		for (const FMobSpawnWeight& Entry : Weights)
+		{
+			TotalWeight += FMath::Max(Entry.Weight, 0.0f);
+		}
+		if (TotalWeight <= 0.0f)
+		{
+			return EMobType::Zombie;
+		}
+
+		float Roll = Stream.FRandRange(0.0f, TotalWeight);
+		for (const FMobSpawnWeight& Entry : Weights)
+		{
+			const float Weight = FMath::Max(Entry.Weight, 0.0f);
+			if (Weight <= 0.0f)
+			{
+				continue;
+			}
+			Roll -= Weight;
+			if (Roll <= 0.0f)
+			{
+				return Entry.MobType;
+			}
+		}
+
+		for (int32 Index = Weights.Num() - 1; Index >= 0; --Index)
+		{
+			if (Weights[Index].Weight > 0.0f)
+			{
+				return Weights[Index].MobType;
+			}
+		}
+		return EMobType::Zombie;
+	}
+
+	int32 PickGroupSize(const FMobSpawnCategorySettings& Settings)
+	{
+		const int32 MinSize = FMath::Max(Settings.GroupSizeMin, 1);
+		const int32 MaxSize = FMath::Max(Settings.GroupSizeMax, MinSize);
+		return Stream.RandRange(MinSize, MaxSize);
+	}
+
+	float PickAngleRadians()
+	{
+		return Stream.FRandRange(0.0f, 2.0f * PI);
+	}
+
+	float PickDistance(const float MinDistance, const float MaxDistance)
+	{
+		return Stream.FRandRange(MinDistance, FMath::Max(MaxDistance, MinDistance));
+	}
+
+	float PickYawDegrees()
+	{
+		return Stream.FRandRange(0.0f, 360.0f);
+	}
+
+	int32 PickJitter(const int32 RadiusBlocks)
+	{
+		return RadiusBlocks > 0 ? Stream.RandRange(-RadiusBlocks, RadiusBlocks) : 0;
+	}
 };

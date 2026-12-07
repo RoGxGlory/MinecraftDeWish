@@ -4,11 +4,38 @@
 #include "DayNightCycleSystem.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
+#include "Simulation/WorldSimulationSubsystem.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+
+namespace
+{
+	FMobSpawnCategorySettings MakeDefaultMonsterSettings()
+	{
+		FMobSpawnCategorySettings Settings;
+		Settings.Category = EMobSpawnCategory::Monster;
+		Settings.MaxMobs = 20;
+		Settings.LocalCap = 12;
+		Settings.LocalCapRadiusBlocks = 64.0f;
+		Settings.SpawnAttemptsPerCycle = 4;
+		Settings.GroupSizeMin = 1;
+		Settings.GroupSizeMax = 4;
+		Settings.MinLightLevel = 0;
+		Settings.MaxLightLevel = 6;
+		Settings.TypeWeights = {
+			{EMobType::Zombie, 40.0f},
+			{EMobType::Skeleton, 25.0f},
+			{EMobType::Spider, 20.0f},
+			{EMobType::Creeper, 15.0f}
+		};
+		return Settings;
+	}
+}
 
 UMobSpawnerSystem::UMobSpawnerSystem()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.TickInterval = 0.5f; // 2 Hz
+	CategorySettings.Add(MakeDefaultMonsterSettings());
 }
 
 void UMobSpawnerSystem::BeginPlay()
@@ -20,11 +47,24 @@ void UMobSpawnerSystem::BeginPlay()
 	{
 		DayNightCycle = WorldGenerator->FindComponentByClass<UDayNightCycleSystem>();
 	}
+
+	if (CategorySettings.IsEmpty())
+	{
+		CategorySettings.Add(MakeDefaultMonsterSettings());
+	}
 }
 
 void UMobSpawnerSystem::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UMobSpawnerSystem::TickComponent);
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (UWorld* World = GetWorld())
+	{
+		if (UWorldSimulationSubsystem* Simulation = World->GetSubsystem<UWorldSimulationSubsystem>())
+		{
+			Simulation->RecordLegacyExecution(ELegacySimulationProbe::MobSpawner);
+		}
+	}
 
 	if (!bSpawningEnabled || !WorldGenerator.IsValid())
 	{
@@ -54,45 +94,100 @@ void UMobSpawnerSystem::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 
 void UMobSpawnerSystem::ProcessSpawnCycle()
 {
-	if (ActiveMobs.Num() >= MaxMobCap)
+	if (!WorldGenerator.IsValid())
 	{
 		return;
 	}
 
-	APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	if (!PC || !PC->GetPawn())
+	const FMobSpawnCategorySettings* Settings = FindSpawnSettings(ActiveSpawnCategory);
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!Settings || !PC || !PC->GetPawn() || ActiveMobs.Num() >= MaxMobCap)
 	{
 		return;
 	}
 
 	const FVector PlayerLoc = PC->GetPawn()->GetActorLocation();
+	const float SpawnMultiplier = DayNightCycle.IsValid()
+		? DayNightCycle->GetMobSpawnRateMultiplier()
+		: 1.0f;
 
-	// Attempt to spawn 1-4 mobs, scaled by weather spawn rate multiplier
-	float SpawnMultiplier = 1.0f;
-	if (DayNightCycle.IsValid())
+	FSimulationTick SimulationTick = 0;
+	if (UWorldSimulationSubsystem* Simulation = GetWorld()->GetSubsystem<UWorldSimulationSubsystem>())
 	{
-		SpawnMultiplier = DayNightCycle->GetMobSpawnRateMultiplier();
+		SimulationTick = Simulation->GetCurrentTick();
 	}
-	const int32 BaseAttempts = FMath::RandRange(1, 4);
-	const int32 SpawnAttempts = FMath::Max(0, FMath::RoundToInt(BaseAttempts * SpawnMultiplier));
-	for (int32 i = 0; i < SpawnAttempts && ActiveMobs.Num() < MaxMobCap; ++i)
+	SpawnRandom.Initialize(
+		WorldGenerator->WorldSeed,
+		SimulationTick,
+		SpawnCycleIndex++,
+		/*PlayerIndex=*/0);
+
+	const int32 Attempts = FMath::Clamp(
+		FMath::RoundToInt(Settings->SpawnAttemptsPerCycle * SpawnMultiplier),
+		0,
+		32);
+	int32 CategoryCount = GetActiveMobCountInCategory(
+		ActiveSpawnCategory,
+		FVector::ZeroVector,
+		TNumericLimits<float>::Max());
+	int32 LocalCount = GetActiveMobCountInCategory(
+		ActiveSpawnCategory,
+		PlayerLoc,
+		Settings->LocalCapRadiusBlocks);
+
+	for (int32 Attempt = 0; Attempt < Attempts; ++Attempt)
 	{
-		FVector SpawnPos;
-		if (FindValidSpawnPosition(PlayerLoc, SpawnPos))
+		if (!MobSpawnLimits::CanSpawnAnother(
+			ActiveMobs.Num(), CategoryCount, LocalCount, MaxMobCap, *Settings))
 		{
-			EMobType Type = PickRandomMobType();
+			break;
+		}
+
+		FVector Anchor;
+		if (!FindValidSpawnPosition(PlayerLoc, *Settings, Anchor))
+		{
+			continue;
+		}
+
+		const EMobType Type = PickMobTypeForCategory(*Settings);
+		const int32 GroupSize = SpawnRandom.PickGroupSize(*Settings);
+		for (int32 Member = 0; Member < GroupSize; ++Member)
+		{
+			if (!MobSpawnLimits::CanSpawnAnother(
+				ActiveMobs.Num(), CategoryCount, LocalCount, MaxMobCap, *Settings))
+			{
+				break;
+			}
+
+			FVector SpawnPos = Anchor;
+			if (Member > 0 && !FindSpawnPositionNear(Anchor, *Settings, SpawnPos))
+			{
+				continue;
+			}
+
 			AMobCharacter* Mob = nullptr;
 			if (MobClasses.Contains(Type) && MobClasses[Type])
 			{
-				Mob = SpawnMob(MobClasses[Type], SpawnPos);
+				Mob = SpawnMobWithYaw(
+					MobClasses[Type],
+					SpawnPos,
+					SpawnRandom.PickYawDegrees(),
+					Type);
 			}
 			else
 			{
-				Mob = SpawnMobByType(Type, SpawnPos);
+				Mob = SpawnMobWithYaw(
+					AMobCharacter::StaticClass(),
+					SpawnPos,
+					SpawnRandom.PickYawDegrees(),
+					Type);
 			}
+
 			if (Mob)
 			{
 				ActiveMobs.Add(Mob);
+				++CategoryCount;
+				++LocalCount;
 			}
 		}
 	}
@@ -100,25 +195,39 @@ void UMobSpawnerSystem::ProcessSpawnCycle()
 
 AMobCharacter* UMobSpawnerSystem::SpawnMob(TSubclassOf<AMobCharacter> MobClass, const FVector& Location)
 {
+	return SpawnMobWithYaw(MobClass, Location, FMath::FRandRange(0.0f, 360.0f));
+}
+
+AMobCharacter* UMobSpawnerSystem::SpawnMobWithYaw(
+	TSubclassOf<AMobCharacter> MobClass,
+	const FVector& Location,
+	const float YawDegrees,
+	TOptional<EMobType> TypeOverride)
+{
 	if (!MobClass)
 	{
 		MobClass = AMobCharacter::StaticClass();
 	}
 
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
-	AMobCharacter* Mob = GetWorld()->SpawnActor<AMobCharacter>(
+	AMobCharacter* Mob = World->SpawnActor<AMobCharacter>(
 		MobClass,
 		Location,
-		FRotator(0.0f, FMath::FRandRange(0.0f, 360.0f), 0.0f),
+		FRotator(0.0f, YawDegrees, 0.0f),
 		SpawnParams
 	);
 
 	if (Mob && WorldGenerator.IsValid())
 	{
-		// Determine EMobType from the spawned class's default MobType if possible
-		EMobType Type = Mob->MobType;
+		const EMobType Type = TypeOverride.Get(Mob->MobType);
 		Mob->InitializeMob(Type, WorldGenerator.Get());
 
 		UE_LOG(LogTemp, Log, TEXT("MobSpawner: Spawned %s at %s"),
@@ -186,7 +295,70 @@ void UMobSpawnerSystem::ProcessDespawn(const FVector& PlayerLocation)
 
 // ==================== SPAWN POSITION FINDING ====================
 
-bool UMobSpawnerSystem::FindValidSpawnPosition(const FVector& PlayerLocation, FVector& OutSpawnPosition) const
+const FMobSpawnCategorySettings* UMobSpawnerSystem::FindSpawnSettings(
+	const EMobSpawnCategory Category) const
+{
+	for (const FMobSpawnCategorySettings& Settings : CategorySettings)
+	{
+		if (Settings.Category == Category)
+		{
+			return &Settings;
+		}
+	}
+	return nullptr;
+}
+
+int32 UMobSpawnerSystem::GetActiveMobCountInCategory(
+	const EMobSpawnCategory Category,
+	const FVector& Center,
+	const float RadiusBlocks) const
+{
+	const float BlockScale = WorldGenerator.IsValid() ? WorldGenerator->BlockScale : 100.0f;
+	const float RadiusUnits = FMath::Max(RadiusBlocks, 0.0f) * BlockScale;
+	const float RadiusSquared = RadiusUnits * RadiusUnits;
+
+	int32 Count = 0;
+	for (const TWeakObjectPtr<AMobCharacter>& MobPtr : ActiveMobs)
+	{
+		const AMobCharacter* Mob = MobPtr.Get();
+		if (!Mob || !Mob->bIsAlive || Mob->MobDefinition.SpawnCategory != Category)
+		{
+			continue;
+		}
+
+		if (RadiusBlocks > 0.0f
+			&& FVector::DistSquared2D(Mob->GetActorLocation(), Center) > RadiusSquared)
+		{
+			continue;
+		}
+		++Count;
+	}
+	return Count;
+}
+
+bool UMobSpawnerSystem::IsSpawnableFloorBlock(const uint8 BlockID)
+{
+	switch (static_cast<EBlockType>(BlockID))
+	{
+	case EBlockType::Air:
+	case EBlockType::Leaves:
+	case EBlockType::Torch:
+	case EBlockType::Glass:
+	case EBlockType::Fence:
+	case EBlockType::Fence_Door:
+	case EBlockType::Door:
+	case EBlockType::Bedrock:
+	case EBlockType::Water:
+		return false;
+	default:
+		return true;
+	}
+}
+
+bool UMobSpawnerSystem::FindValidSpawnPosition(
+	const FVector& PlayerLocation,
+	const FMobSpawnCategorySettings& Settings,
+	FVector& OutSpawnPosition)
 {
 	if (!WorldGenerator.IsValid())
 	{
@@ -194,43 +366,125 @@ bool UMobSpawnerSystem::FindValidSpawnPosition(const FVector& PlayerLocation, FV
 	}
 
 	const float BlockScale = WorldGenerator->BlockScale;
+	const float MinDistanceSquared = FMath::Square(MinSpawnDistance);
+	const float MaxDistanceSquared = FMath::Square(MaxSpawnDistance);
 
-	// Try up to 10 random positions
 	for (int32 Attempt = 0; Attempt < 10; ++Attempt)
 	{
-		// Random angle and distance from player
-		const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-		const float Distance = FMath::FRandRange(MinSpawnDistance, MaxSpawnDistance);
-
+		const float Angle = SpawnRandom.PickAngleRadians();
+		const float Distance = SpawnRandom.PickDistance(MinSpawnDistance, MaxSpawnDistance);
 		const float SpawnX = PlayerLocation.X + FMath::Cos(Angle) * Distance;
 		const float SpawnY = PlayerLocation.Y + FMath::Sin(Angle) * Distance;
 
 		const int32 VoxelX = FMath::FloorToInt(SpawnX / BlockScale);
 		const int32 VoxelY = FMath::FloorToInt(SpawnY / BlockScale);
-
-		// Find the surface height at this position
-		const int32 PredictedHeight = WorldGenerator->GetPredictedTerrainHeight(VoxelX, VoxelY);
-
-		// Check if the surface block and space above are valid
-		if (IsValidSpawnSurface(VoxelX, VoxelY, PredictedHeight))
+		if (!ResolveSpawnColumn(VoxelX, VoxelY, Settings, OutSpawnPosition))
 		{
-			// Check light level
-			const FIntVector SpawnVoxel(VoxelX, VoxelY, PredictedHeight + 1);
-			const int32 LightLevel = CalculateLightLevel(SpawnVoxel);
+			continue;
+		}
 
-			if (LightLevel < 7) // Dark enough to spawn
-			{
-				OutSpawnPosition = FVector(
-					(static_cast<float>(VoxelX) + 0.5f) * BlockScale,
-					(static_cast<float>(VoxelY) + 0.5f) * BlockScale,
-					(static_cast<float>(PredictedHeight) + 1.5f) * BlockScale
-				);
-				return true;
-			}
+		const float DistanceSquared = FVector::DistSquared2D(PlayerLocation, OutSpawnPosition);
+		if (DistanceSquared >= MinDistanceSquared && DistanceSquared <= MaxDistanceSquared)
+		{
+			return true;
 		}
 	}
-
 	return false;
+}
+
+bool UMobSpawnerSystem::FindSpawnPositionNear(
+	const FVector& Anchor,
+	const FMobSpawnCategorySettings& Settings,
+	FVector& OutSpawnPosition)
+{
+	if (!WorldGenerator.IsValid())
+	{
+		return false;
+	}
+
+	const float BlockScale = WorldGenerator->BlockScale;
+	const int32 BaseX = FMath::FloorToInt(Anchor.X / BlockScale);
+	const int32 BaseY = FMath::FloorToInt(Anchor.Y / BlockScale);
+	const float MaxJitterDistanceSquared = FMath::Square(4.0f * BlockScale);
+
+	for (int32 Attempt = 0; Attempt < 6; ++Attempt)
+	{
+		const int32 VoxelX = BaseX + SpawnRandom.PickJitter(2);
+		const int32 VoxelY = BaseY + SpawnRandom.PickJitter(2);
+		if (!ResolveSpawnColumn(VoxelX, VoxelY, Settings, OutSpawnPosition))
+		{
+			continue;
+		}
+		if (FVector::DistSquared2D(Anchor, OutSpawnPosition) <= MaxJitterDistanceSquared)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool UMobSpawnerSystem::FindSpawnSurfaceZ(
+	const int32 VoxelX,
+	const int32 VoxelY,
+	int32& OutSurfaceZ) const
+{
+	if (!WorldGenerator.IsValid())
+	{
+		return false;
+	}
+
+	for (int32 Z = WorldGenerator->ChunkHeight - 1; Z >= 0; --Z)
+	{
+		uint8 BlockID = 0;
+		if (!WorldGenerator->GetVoxelAt(VoxelX, VoxelY, Z, BlockID))
+		{
+			// The column is not streamed; never spawn from predicted terrain.
+			return false;
+		}
+		if (BlockID == 0 || !IsSpawnableFloorBlock(BlockID))
+		{
+			continue;
+		}
+
+		uint8 Above1 = 0;
+		uint8 Above2 = 0;
+		if (WorldGenerator->GetVoxelAt(VoxelX, VoxelY, Z + 1, Above1)
+			&& WorldGenerator->GetVoxelAt(VoxelX, VoxelY, Z + 2, Above2)
+			&& Above1 == 0
+			&& Above2 == 0)
+		{
+			OutSurfaceZ = Z;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool UMobSpawnerSystem::ResolveSpawnColumn(
+	const int32 VoxelX,
+	const int32 VoxelY,
+	const FMobSpawnCategorySettings& Settings,
+	FVector& OutSpawnPosition) const
+{
+	int32 SurfaceZ = 0;
+	if (!FindSpawnSurfaceZ(VoxelX, VoxelY, SurfaceZ))
+	{
+		return false;
+	}
+
+	const FIntVector SpawnVoxel(VoxelX, VoxelY, SurfaceZ + 1);
+	const int32 LightLevel = CalculateLightLevel(SpawnVoxel);
+	if (LightLevel < Settings.MinLightLevel || LightLevel > Settings.MaxLightLevel)
+	{
+		return false;
+	}
+
+	const float BlockScale = WorldGenerator->BlockScale;
+	OutSpawnPosition = FVector(
+		(static_cast<float>(VoxelX) + 0.5f) * BlockScale,
+		(static_cast<float>(VoxelY) + 0.5f) * BlockScale,
+		(static_cast<float>(SurfaceZ) + 1.5f) * BlockScale);
+	return true;
 }
 
 bool UMobSpawnerSystem::IsValidSpawnSurface(int32 VoxelX, int32 VoxelY, int32 VoxelZ) const
@@ -240,24 +494,21 @@ bool UMobSpawnerSystem::IsValidSpawnSurface(int32 VoxelX, int32 VoxelY, int32 Vo
 		return false;
 	}
 
-	// Surface block must be solid
 	uint8 SurfaceBlock = 0;
-	if (!WorldGenerator->GetVoxelAt(VoxelX, VoxelY, VoxelZ, SurfaceBlock) || SurfaceBlock == 0)
+	if (!WorldGenerator->GetVoxelAt(VoxelX, VoxelY, VoxelZ, SurfaceBlock)
+		|| SurfaceBlock == 0
+		|| !IsSpawnableFloorBlock(SurfaceBlock))
 	{
 		return false;
 	}
 
-	// Must not be a non-solid block
-	if (FBlockHelpers::IsNonSolidBlock(SurfaceBlock))
+	uint8 Above1 = 0;
+	uint8 Above2 = 0;
+	if (!WorldGenerator->GetVoxelAt(VoxelX, VoxelY, VoxelZ + 1, Above1)
+		|| !WorldGenerator->GetVoxelAt(VoxelX, VoxelY, VoxelZ + 2, Above2))
 	{
 		return false;
 	}
-
-	// Two blocks of air above for mob to stand in
-	uint8 Above1 = 0, Above2 = 0;
-	WorldGenerator->GetVoxelAt(VoxelX, VoxelY, VoxelZ + 1, Above1);
-	WorldGenerator->GetVoxelAt(VoxelX, VoxelY, VoxelZ + 2, Above2);
-
 	return Above1 == 0 && Above2 == 0;
 }
 
@@ -341,13 +592,7 @@ int32 UMobSpawnerSystem::CalculateLightLevel(const FIntVector& VoxelPos) const
 	return LightLevel;
 }
 
-EMobType UMobSpawnerSystem::PickRandomMobType() const
+EMobType UMobSpawnerSystem::PickMobTypeForCategory(const FMobSpawnCategorySettings& Settings)
 {
-	// Weighted random selection
-	const int32 Roll = FMath::RandRange(0, 99);
-
-	if (Roll < 40)      return EMobType::Zombie;    // 40%
-	else if (Roll < 65) return EMobType::Skeleton;   // 25%
-	else if (Roll < 85) return EMobType::Spider;     // 20%
-	else                return EMobType::Creeper;    // 15%
+	return SpawnRandom.PickWeightedType(Settings.TypeWeights);
 }

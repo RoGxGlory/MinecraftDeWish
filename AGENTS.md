@@ -10,7 +10,7 @@ language. Code, identifiers, commit messages, and design docs stay in English.
 ## Technology Stack
 
 - **Engine:** Unreal Engine 5.8 (`EngineAssociation` in `MinecraftDeWish.uproject`)
-- **Engine install (this machine):** `F:\Developpement\UE_5.8` (binaries `F:\Developpement\UE_5.8\Engine\Binaries\Win64`). See `.opencode/docs/technical-preferences.md` → "Unreal Engine Location" for the full path list and the (re)location procedure. UE is NOT under `C:\Program Files\Epic Games\`.
+- **Engine install (this machine):** `D:\Developpement\UE_5.8` (5.8.2; binaries `D:\Developpement\UE_5.8\Engine\Binaries\Win64`). See `.opencode/docs/technical-preferences.md` → "Unreal Engine Location" for the full path list and the (re)location procedure. UE is NOT under `C:\Program Files\Epic Games\`.
 - **Language:** C++ (primary), Blueprint (content, prototyping, designer-facing tuning)
 - **Module:** `MinecraftDeWish` (Runtime) — `Source/MinecraftDeWish/{Public,Private}`
 - **Plugins enabled:** `ModelingToolsEditorMode`, `GameplayStateTree`
@@ -48,6 +48,24 @@ Read these before proposing design or architecture changes:
 
 Existing docs stay where they are. New system GDDs go to `design/gdd/`, new ADRs to
 `Docs/architecture/`, sprint/milestone artifacts to `production/`.
+
+## Minecraft Reference Policy
+
+`minecraft_src/` is the project's local, production-proven behavioral reference for systems
+that have a Minecraft equivalent. Before designing or implementing such a system:
+
+1. Identify and inspect the relevant Minecraft classes, algorithms, invariants, and edge cases.
+2. Record the reference files and the behavior being retained.
+3. Document intentional gameplay divergences from Minecraft's behavior.
+4. Re-express the solution as independent UE 5.8 C++ rather than copying Java source text.
+5. Replace Java object churn and main-thread-only calculations with native value types,
+   immutable snapshots, `UE::Tasks`, and versioned Game Thread publication where safe.
+6. Preserve a deterministic authoritative mutation order; never mutate `UObject`s from workers.
+7. Add parity/invariant tests and benchmark the upgraded implementation.
+
+The reference map and migration order live in `Docs/MINECRAFT_REFERENCE_MAP.md` and
+`Docs/architecture/minecraft-reference-porting-plan.md`. `minecraft_src/` remains local-only
+and must stay ignored by Git.
 
 ## Required Reading (project standards)
 

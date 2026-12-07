@@ -7,6 +7,10 @@
 #include "Materials/MaterialInterface.h"
 #include "GameFramework/Actor.h"
 #include "WorldGenerator.h"
+#include "Simulation/WorldSimulationSubsystem.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMinecraftDeWish, Log, All);
 
@@ -40,6 +44,18 @@ UDayNightCycleSystem::UDayNightCycleSystem()
 void UDayNightCycleSystem::BeginPlay()
 {
 	Super::BeginPlay();
+	if (UWorld* World = GetWorld())
+	{
+		if (UWorldSimulationSubsystem* Simulation = World->GetSubsystem<UWorldSimulationSubsystem>())
+		{
+			Simulation->RegisterCadenceReceiver(ELegacySimulationProbe::DayNight, this);
+		}
+	}
+	float StartTimeOverride = 0.0f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("StartTime="), StartTimeOverride))
+	{
+		SetTimeOfDay(StartTimeOverride);
+	}
 	bWasDay = IsDay();
 
 	// Initialize interpolated values from the current (default Overcast) state
@@ -59,8 +75,37 @@ void UDayNightCycleSystem::BeginPlay()
 
 void UDayNightCycleSystem::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UDayNightCycleSystem::TickComponent);
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
+	if (UWorld* World = GetWorld())
+	{
+		if (UWorldSimulationSubsystem* Simulation = World->GetSubsystem<UWorldSimulationSubsystem>())
+		{
+			if (!Simulation->ShouldRunLegacyCadence(ELegacySimulationProbe::DayNight))
+			{
+				return;
+			}
+			Simulation->RecordLegacyExecution(ELegacySimulationProbe::DayNight);
+		}
+	}
+
+	AdvanceSimulation(DeltaTime);
+}
+
+void UDayNightCycleSystem::HandleSimulationCadence(
+	const ELegacySimulationProbe Probe,
+	const double StepSeconds)
+{
+	if (Probe == ELegacySimulationProbe::DayNight)
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(UDayNightCycleSystem::HandleSimulationCadence);
+		AdvanceSimulation(static_cast<float>(StepSeconds));
+	}
+}
+
+void UDayNightCycleSystem::AdvanceSimulation(const float DeltaTime)
+{
 	if (bPauseCycle)
 	{
 		// Still update weather transitions even when paused? Keep transition running.
@@ -562,6 +607,13 @@ void UDayNightCycleSystem::UpdateEffects()
 
 void UDayNightCycleSystem::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (UWorld* World = GetWorld())
+	{
+		if (UWorldSimulationSubsystem* Simulation = World->GetSubsystem<UWorldSimulationSubsystem>())
+		{
+			Simulation->UnregisterCadenceReceiver(ELegacySimulationProbe::DayNight, this);
+		}
+	}
 	DestroyEffectComponents();
 	Super::EndPlay(EndPlayReason);
 }

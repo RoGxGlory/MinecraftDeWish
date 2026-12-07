@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Simulation/SimulationCadenceReceiver.h"
 #include "DayNightCycleSystem.generated.h"
 
 class UNiagaraComponent;
@@ -89,12 +90,15 @@ struct FWeatherStateParams
  * ambient light, surface wetness, particle spawn rates and mob behaviour.
  */
 UCLASS(BlueprintType, Blueprintable, ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
-class MINECRAFTDEWISH_API UDayNightCycleSystem : public UActorComponent
+class MINECRAFTDEWISH_API UDayNightCycleSystem : public UActorComponent, public ISimulationCadenceReceiver
 {
 	GENERATED_BODY()
 
 public:
 	UDayNightCycleSystem();
+
+	/** Scheduler-owned cadence entry point (Game Thread). */
+	virtual void HandleSimulationCadence(ELegacySimulationProbe Probe, double StepSeconds) override;
 
 	// ==================== DAY/NIGHT SETTINGS ====================
 
@@ -303,6 +307,7 @@ private:
 	int32 DayCount = 1;
 	bool bWasDay = true;
 
+	void AdvanceSimulation(float DeltaTime);
 	void UpdateSunRotation();
 	void UpdateWeather(float DeltaTime);
 	void SelectNewWeather();

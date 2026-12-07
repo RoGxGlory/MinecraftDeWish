@@ -86,6 +86,36 @@ and writes a CSV to `Saved/Profiling/VoxelBench-<label>-<timestamp>.csv`.
   time, and how many frames exceeded 16.7 ms and 33.3 ms.
 - **Scope**: Game and PIE worlds only; the editor preview world has no gameplay streaming.
 
+### 1.2 World simulation foundation (`UWorldSimulationSubsystem`)
+
+Deterministic fixed-step authority introduced by
+`Docs/architecture/adr-0020-deterministic-multicore-simulation.md`. It runs in Game and PIE worlds
+on the Game Thread.
+
+- **Today (package 1)**: shadow mode only. It advances a 20 Hz pure fixed-step clock, schedules
+  synthetic per-path cadence probes in a deterministic partitioned queue, and compares expected
+  counts with observed legacy tick/timer counts. It never calls gameplay code and removes no
+  existing timer.
+- **Settings**: `UWorldSimulationSettings` (`Project Settings > Game > World Simulation`) provides
+  fixed-step Hz, catch-up bounds, work budget, and probe periods.
+- **Instrumentation**: world streaming, day/night, player vitals, mob spawner, mob update, and mob
+  sunlight paths record one observed execution and expose Unreal Insights scopes.
+- **Diagnostics**: `mdw.Sim.DumpTelemetry` logs scheduler counters and observed cadence per path.
+- **Reference capture**: `mdw.Sim.Reference.Start [label] [seconds] [quit]` /
+  `mdw.Sim.Reference.Stop` writes a per-frame CSV to `Saved/Profiling/`. Headless equivalent:
+  `-SimReference=label:seconds -SimReferenceQuit`. First baseline:
+  `Docs/architecture/simulation-reference-baseline-2026-12-07.md`.
+- **Cadence migration**: day/night and player vitals can run from the scheduler through
+  `ISimulationCadenceReceiver`. Rollback CVars: `mdw.Sim.MigrateDayNight` and
+  `mdw.Sim.MigrateVitals`; master `mdw.Sim.MigrateAll` forces both for reference runs, so set it
+  to `0` before using per-path rollback. Default is `0` (legacy timers) until state equivalence is
+  automated. A missing receiver or disabled scheduler automatically restores the legacy path.
+- **Tests**: `MinecraftDeWish.Simulation.*` covers frame-rate independence, catch-up bounds,
+  deterministic ordering, coalescing, budget deferral, and inactive partitions.
+- **Not implemented yet**: worker domains, snapshots, command buffers, chunk tickets, and
+  migration of gameplay timers. Those remain gated by
+  `Docs/architecture/minecraft-reference-porting-plan.md`.
+
 ---
 
 ### 2. `AChunkActor`
@@ -258,19 +288,28 @@ Manages planetary daylight progression, sunlight calculations and the weather st
 ---
 
 ### 10. `UMobSpawnerSystem` (`UActorComponent`)
-Handles hostile creature life cycles and ecological density.
+Handles natural creature density with deterministic, capped group spawning.
+GDD: `design/gdd/natural-spawning.md`.
 
 - **Properties**:
-  - `MaxMobCap = 20`
+  - `MaxMobCap = 20` (global), `ActiveSpawnCategory = Monster`
+  - `CategorySettings`: per-category `MaxMobs` (20), `LocalCap` (12 within 64 blocks),
+    attempts/cycle (4), group size (1–4), light band (0–6), and weighted type table.
   - `MinSpawnDistance = 2400.0f` (24 blocks), `MaxSpawnDistance = 12800.0f` (128 blocks)
-  - `SpawnInterval = 2.0f`
-  - `TorchLightRadius = 5` blocks
+  - `SpawnInterval = 2.0f`, `TorchLightRadius = 5` blocks
 - **Key Functions**:
   - `int32 CalculateLightLevel(const FIntVector& VoxelPos) const`: Combines torch proximity with sky exposure to compute 0–15 light level.
-  - `AMobCharacter* SpawnMob(TSubclassOf<AMobCharacter> MobClass, const FVector& Location)`: Instantiates mob from a Blueprint class (BP_Mob_*) resolved via DT_Mobs / `MobClasses`.
+  - `AMobCharacter* SpawnMob(TSubclassOf<AMobCharacter> MobClass, const FVector& Location)`: Instantiates a mob from a Blueprint class (BP_Mob_*) resolved via DT_Mobs / `MobClasses`.
   - `AMobCharacter* SpawnMobByType(EMobType MobType, const FVector& Location)`: Legacy fallback (deprecated).
-  - `ProcessSpawnCycle()`: Spawns mobs in dark areas (light level $< 7$) on valid solid surfaces.
-  - `ProcessDespawn()`: Cleans up mobs further than 128m from the player.
+  - `GetActiveMobCountInCategory(Category, Center, RadiusBlocks)`: living count used by local caps.
+  - `IsSpawnableFloorBlock(BlockID)`: rejects water, foliage, glass, bedrock, torches, fences, and doors.
+  - `ProcessSpawnCycle()`: seeds `FMobSpawnCycleRandom` from world seed + simulation tick +
+    cycle + player index, validates loaded columns, then spawns bounded groups.
+  - `ProcessDespawn()`: removes mobs beyond the hard distance.
+- **Determinism**: no `FMath::Rand` in the natural cycle; angle, distance, type, group size, yaw,
+  and jitter all come from the seeded stream.
+- **Validation**: `MinecraftDeWish.Mob.SpawnConditions` covers defaults, floor classification,
+  caps, weighted selection, group bounds, and seed reproduction.
 
 ---
 

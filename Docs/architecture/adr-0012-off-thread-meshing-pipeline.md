@@ -1,10 +1,26 @@
 # ADR-0012: Off-thread meshing pipeline
 
 ## Status
-Accepted
+Superseded by ADR-0011
 
 ## Date
 2026-11-11
+
+Superseded: 2026-12-07
+
+## Supersession Note
+
+The accepted text below describes the intended intermediate pipeline, not the implementation
+currently present in the repository. `ProcessGenerationQueue()` still calls
+`GenerateChunkData()`, `ApplyPendingData()`, and `UpdateMesh()` synchronously, so
+`PendingAsyncGens` is not populated by that path. The meshing completion path uses
+`Async(EAsyncExecution::Thread)`, captures `AChunkActor*`, and writes actor-owned pending mesh
+buffers. It therefore does not provide the claimed `UE::Tasks` ownership or immutable neighbour
+snapshot guarantees.
+
+ADR-0011 supersedes this design with private plain-data task results, immutable radius-one
+section snapshots, cooperative cancellation, epoch/revision validation, prioritized edit work,
+and budgeted Game Thread publication. This document is retained as historical context only.
 
 ## Context
 

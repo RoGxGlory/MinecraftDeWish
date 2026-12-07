@@ -11,6 +11,8 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Simulation/WorldSimulationSubsystem.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 AMobCharacter::AMobCharacter()
 {
@@ -54,6 +56,14 @@ void AMobCharacter::BeginPlay()
 
 void AMobCharacter::ProcessSunlightBurningTimer()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(AMobCharacter::ProcessSunlightBurningTimer);
+	if (UWorld* World = GetWorld())
+	{
+		if (UWorldSimulationSubsystem* Simulation = World->GetSubsystem<UWorldSimulationSubsystem>())
+		{
+			Simulation->RecordLegacyExecution(ELegacySimulationProbe::MobSunlight);
+		}
+	}
 	// Accumulate 1.0s of burn per timer fire
 	if (!bIsAlive || !MobDefinition.bBurnsInSunlight)
 	{
@@ -81,6 +91,14 @@ void AMobCharacter::ProcessSunlightBurningTimer()
 
 void AMobCharacter::MobUpdateTimer()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(AMobCharacter::MobUpdateTimer);
+	if (UWorld* World = GetWorld())
+	{
+		if (UWorldSimulationSubsystem* Simulation = World->GetSubsystem<UWorldSimulationSubsystem>())
+		{
+			Simulation->RecordLegacyExecution(ELegacySimulationProbe::MobUpdate);
+		}
+	}
 	if (!bIsAlive)
 	{
 		return;

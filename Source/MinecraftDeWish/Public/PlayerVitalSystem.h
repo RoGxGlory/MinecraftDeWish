@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Simulation/SimulationCadenceReceiver.h"
 #include "PlayerVitalSystem.generated.h"
 
 /** Delegate for health changes */
@@ -25,12 +26,15 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLevelUp, int32, NewLevel);
  * XP: Level formula XPToNextLevel = 7 + (Level * 3), matching simplified Minecraft curve.
  */
 UCLASS(BlueprintType, Blueprintable, ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
-class MINECRAFTDEWISH_API UPlayerVitalSystem : public UActorComponent
+class MINECRAFTDEWISH_API UPlayerVitalSystem : public UActorComponent, public ISimulationCadenceReceiver
 {
 	GENERATED_BODY()
 
 public:
 	UPlayerVitalSystem();
+
+	/** Scheduler-owned cadence entry point (Game Thread). */
+	virtual void HandleSimulationCadence(ELegacySimulationProbe Probe, double StepSeconds) override;
 
 	// ==================== HEALTH ====================
 
@@ -115,6 +119,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:

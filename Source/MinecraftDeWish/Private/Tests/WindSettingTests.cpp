@@ -7,6 +7,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Tests/AutomationCommon.h"
 
 /**
  * The foliage wind is one global multiplier (MPC_World's WindStrength scalar), so the only
@@ -20,38 +21,6 @@ namespace WindSettingTest
 	/** Mirrors the section/key AWorldGenerator persists the wind strength under. */
 	const TCHAR* const SettingSection = TEXT("MinecraftDeWish.GameSettings");
 	const TCHAR* const SettingKey = TEXT("WindStrength");
-
-	/** A throwaway game world, destroyed on scope exit, so tests never leak actors into each other. */
-	struct FScopedTestWorld
-	{
-		FScopedTestWorld()
-		{
-			World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/false, TEXT("WindSettingTest"));
-			WorldContext = &GEngine->CreateNewWorldContext(EWorldType::Game);
-			WorldContext->SetCurrentWorld(World);
-		}
-
-		~FScopedTestWorld()
-		{
-			if (World)
-			{
-				GEngine->DestroyWorldContext(World);
-				World->DestroyWorld(/*bInformEngineOfWorld=*/false);
-				World = nullptr;
-			}
-		}
-
-		FScopedTestWorld(const FScopedTestWorld&) = delete;
-		FScopedTestWorld& operator=(const FScopedTestWorld&) = delete;
-
-		AWorldGenerator* SpawnGenerator()
-		{
-			return World ? World->SpawnActor<AWorldGenerator>() : nullptr;
-		}
-
-		UWorld* World = nullptr;
-		FWorldContext* WorldContext = nullptr;
-	};
 
 	/**
 	 * Puts the developer's own GameUserSettings.ini value back when the test ends. The setter
@@ -96,9 +65,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FWindStrengthClampTest::RunTest(const FString& Parameters)
 {
 	WindSettingTest::FScopedSettingRestore Restore;
-	WindSettingTest::FScopedTestWorld Scoped;
 
-	AWorldGenerator* Generator = Scoped.SpawnGenerator();
+	// The settings subsystem is now the single writer, so the test world needs a real owning
+	// GameInstance. FTestWorldWrapper creates and initializes one before the generator resolves it.
+	FTestWorldWrapper TestWorld;
+	if (!TestWorld.CreateTestWorld(EWorldType::Game))
+	{
+		TestWorld.ForwardErrorMessages(this);
+		return false;
+	}
+
+	AWorldGenerator* Generator = TestWorld.GetTestWorld()
+		? TestWorld.GetTestWorld()->SpawnActor<AWorldGenerator>()
+		: nullptr;
 	TestNotNull(TEXT("world generator was spawned"), Generator);
 	if (!Generator)
 	{

@@ -19,6 +19,26 @@ feature. The table below records what the code actually drops today.
 
 ---
 
+## Natural spawning
+
+All four hostile types are `EMobSpawnCategory::Monster`. Default category rules live in
+`design/gdd/natural-spawning.md`:
+
+| Knob | Default |
+|---|---:|
+| Global cap | 20 |
+| Category cap | 20 |
+| Local cap | 12 within 64 blocks |
+| Attempts per 2 s cycle | 4, scaled by weather |
+| Group size | 1–4 |
+| Light band | 0–6 |
+| Weights | Zombie 40, Skeleton 25, Spider 20, Creeper 15 |
+
+Natural spawning is deterministic from world seed, simulation tick, cycle index, and player
+index. Angels and POI-specific populations are not part of this table.
+
+---
+
 ## Mob Roster
 
 ### 1. Zombie (`EMobType::Zombie`)

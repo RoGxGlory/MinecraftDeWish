@@ -96,3 +96,6 @@ MinecraftDeWish.slnx
 
 # CC0 reference packs (downloaded, not committed)
 /Content/Reference/CC0/
+
+# Local Minecraft reference source (research only, never distributed)
+/minecraft_src/

@@ -1,6 +1,8 @@
 #include "PlayerVitalSystem.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Simulation/WorldSimulationSubsystem.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 UPlayerVitalSystem::UPlayerVitalSystem()
 {
@@ -12,19 +14,62 @@ void UPlayerVitalSystem::BeginPlay()
 {
 	Super::BeginPlay();
 
+	if (UWorld* World = GetWorld())
+	{
+		if (UWorldSimulationSubsystem* Simulation = World->GetSubsystem<UWorldSimulationSubsystem>())
+		{
+			Simulation->RegisterCadenceReceiver(ELegacySimulationProbe::PlayerVitals, this);
+		}
+	}
+
 	CurrentHealth = MaxHealth;
 	bIsAlive = true;
 	XPToNextLevel = CalculateXPForLevel(Level);
 	RecalculateXPProgress();
 }
 
+void UPlayerVitalSystem::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (UWorldSimulationSubsystem* Simulation = World->GetSubsystem<UWorldSimulationSubsystem>())
+		{
+			Simulation->UnregisterCadenceReceiver(ELegacySimulationProbe::PlayerVitals, this);
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
 void UPlayerVitalSystem::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(UPlayerVitalSystem::TickComponent);
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (UWorld* World = GetWorld())
+	{
+		if (UWorldSimulationSubsystem* Simulation = World->GetSubsystem<UWorldSimulationSubsystem>())
+		{
+			if (!Simulation->ShouldRunLegacyCadence(ELegacySimulationProbe::PlayerVitals))
+			{
+				return;
+			}
+			Simulation->RecordLegacyExecution(ELegacySimulationProbe::PlayerVitals);
+		}
+	}
 
 	if (bIsAlive)
 	{
 		ProcessRegen(DeltaTime);
+	}
+}
+
+void UPlayerVitalSystem::HandleSimulationCadence(
+	const ELegacySimulationProbe Probe,
+	const double StepSeconds)
+{
+	if (Probe == ELegacySimulationProbe::PlayerVitals && bIsAlive)
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(UPlayerVitalSystem::HandleSimulationCadence);
+		ProcessRegen(static_cast<float>(StepSeconds));
 	}
 }
 
