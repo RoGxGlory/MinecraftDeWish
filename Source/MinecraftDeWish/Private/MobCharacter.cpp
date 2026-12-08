@@ -13,6 +13,11 @@
 #include "Kismet/GameplayStatics.h"
 #include "Navigation/VoxelPathfinder.h"
 #include "Simulation/WorldSimulationSubsystem.h"
+#include "World/EntityRecordSubsystem.h"
+#include "GAS/CharacterAttributeSet.h"
+#include "GAS/CharacterGameplayEffects.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystemGlobals.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
 AMobCharacter::AMobCharacter()
@@ -30,16 +35,55 @@ AMobCharacter::AMobCharacter()
 		MoveComp->bOrientRotationToMovement = true;
 		MoveComp->RotationRate = FRotator(0.0f, 360.0f, 0.0f);
 		MoveComp->GravityScale = 1.5f;
+		// Runtime-spawned mobs do not get an AI controller from AutoPossessAI=PlacedInWorld.
+		// Without this, AddMovementInput, LaunchCharacter and knockback are never simulated.
+		MoveComp->bRunPhysicsWithNoController = true;
 	}
 
 	// Set collision capsule for mob
 	GetCapsuleComponent()->SetCapsuleHalfHeight(90.0f);
 	GetCapsuleComponent()->SetCapsuleRadius(40.0f);
+
+	// The Blender exports face +Y; the character moves along +X.
+	if (USkeletalMeshComponent* MeshComponent = GetMesh())
+	{
+		MeshComponent->SetRelativeRotation(FRotator(0.0f, MeshYawOffsetDegrees, 0.0f));
+		MeshComponent->SetRelativeLocation(FVector(
+			0.0f,
+			0.0f,
+			-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+	}
+
+	AbilitySystemComponent = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystem"));
+	AttributeSet = CreateDefaultSubobject<UCharacterAttributeSet>(TEXT("CharacterAttributes"));
 }
 
 void AMobCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	InitializeAbilitySystem();
+	InitializeGASAttributes();
+
+	// Blueprint children can override the movement defaults; make movement independent of
+	// possession at runtime so wandering and knockback always simulate.
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->bRunPhysicsWithNoController = true;
+	}
+
+	// Placed mobs (POI nests, hand-authored encounters) do not go through the spawner's
+	// InitializeMob call. Resolve the world generator and apply the type definition once.
+	if (!WorldGenerator.IsValid())
+	{
+		if (AWorldGenerator* Found = Cast<AWorldGenerator>(
+			UGameplayStatics::GetActorOfClass(this, AWorldGenerator::StaticClass())))
+		{
+			InitializeMob(MobType, Found);
+		}
+	}
+	ApplyMeshYawOffset();
+	ApplyMeshGroundOffset();
 
 	GoalScheduler.Reset(EMobAIState::Idle);
 	MemoryBank.Reset();
@@ -59,7 +103,31 @@ void AMobCharacter::BeginPlay()
 		// Mob update (AI + spider climb + anim state) at 10 Hz
 		World->GetTimerManager().SetTimer(
 			MobUpdateTimerHandle, this, &AMobCharacter::MobUpdateTimer, 0.1f, true);
+
+		if (UEntityRecordSubsystem* Records = World->GetSubsystem<UEntityRecordSubsystem>())
+		{
+			if (bEntityIdAssigned)
+			{
+				Records->RegisterActiveActor(this);
+			}
+			else
+			{
+				Records->RegisterActor(this);
+			}
+		}
 	}
+}
+
+void AMobCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (UEntityRecordSubsystem* Records = World->GetSubsystem<UEntityRecordSubsystem>())
+		{
+			Records->UnregisterActiveActor(this);
+		}
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void AMobCharacter::ProcessSunlightBurningTimer()
@@ -72,29 +140,7 @@ void AMobCharacter::ProcessSunlightBurningTimer()
 			Simulation->RecordLegacyExecution(ELegacySimulationProbe::MobSunlight);
 		}
 	}
-	// Accumulate 1.0s of burn per timer fire
-	if (!bIsAlive || !MobDefinition.bBurnsInSunlight)
-	{
-		return;
-	}
-	UDayNightCycleSystem* DayNight = GetDayNightCycle();
-	if (!DayNight || !DayNight->IsDay())
-	{
-		SunBurnAccumulator = 0.0f;
-		return;
-	}
-	// No burning during rain (weather protects mobs, like Minecraft).
-	if (DayNight->GetWeatherState() == static_cast<int32>(EWeatherState::Rain))
-	{
-		SunBurnAccumulator = 0.0f;
-		return;
-	}
-	if (!IsExposedToSky())
-	{
-		SunBurnAccumulator = 0.0f;
-		return;
-	}
-	ApplyMobDamage(1.0f, nullptr);
+	UpdateSunlightBurnState();
 }
 
 void AMobCharacter::MobUpdateTimer()
@@ -112,6 +158,42 @@ void AMobCharacter::MobUpdateTimer()
 		return;
 	}
 
+	// A mob that fell out of the bottom of the world must not stay alive/fall forever.
+	const FVector CurrentLocation = GetActorLocation();
+	const bool bFalling = GetCharacterMovement() && GetCharacterMovement()->IsFalling();
+	if ((bFalling || CurrentLocation.Z < 1000.0f) && WorldGenerator.IsValid())
+	{
+		const float BlockScale = WorldGenerator->BlockScale;
+		const int32 VoxelX = FMath::FloorToInt(CurrentLocation.X / BlockScale);
+		const int32 VoxelY = FMath::FloorToInt(CurrentLocation.Y / BlockScale);
+		const int32 PredictedHeight = WorldGenerator->GetPredictedTerrainHeight(VoxelX, VoxelY);
+		if (CurrentLocation.Z < (static_cast<float>(PredictedHeight) - 20.0f) * BlockScale)
+		{
+			if (UWorld* World = GetWorld())
+			{
+				if (UEntityRecordSubsystem* Records = World->GetSubsystem<UEntityRecordSubsystem>())
+				{
+					Records->RemoveRecord(EntityId);
+				}
+			}
+			Destroy();
+			return;
+		}
+	}
+
+	// Entity simulation is gated by chunk tickets. A loaded/visible chunk is not necessarily
+	// entity-ticking; keep animation data current but run no AI, movement, or climb in it.
+	if (WorldGenerator.IsValid()
+		&& !WorldGenerator->IsWorldLocationEntityTicking(GetActorLocation()))
+	{
+		if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+		{
+			Speed = MoveComp->Velocity.Size2D();
+			bIsFalling = MoveComp->IsFalling();
+		}
+		return;
+	}
+
 	// Spider wall climbing
 	ProcessSpiderClimbing(0.1f);
 
@@ -121,8 +203,11 @@ void AMobCharacter::MobUpdateTimer()
 		CurrentTarget = AIC->GetPerceivedTarget();
 	}
 
-	// AI state machine (reduced frequency) — legacy fallback until StateTree assets are authored.
-	TickAIStateMachine(0.1f);
+	// AI state machine (reduced frequency) — custom components own their own decisions.
+	if (!MobDefinition.bUseCustomBehavior)
+	{
+		TickAIStateMachine(0.1f);
+	}
 
 	// Update animation-facing state for ABP_Mob_Base
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
@@ -137,15 +222,14 @@ void AMobCharacter::InitializeMob(EMobType InType, AWorldGenerator* InWorldGen)
 	MobType = InType;
 	WorldGenerator = InWorldGen;
 	MobDefinition = FMobDefinition::GetDefaultDefinition(InType);
-	CurrentHealth = MobDefinition.MaxHealth;
+	InitializeAbilitySystem();
+	InitializeGASAttributes();
+	CurrentHealth = AttributeSet ? AttributeSet->GetHealth() : MobDefinition.MaxHealth;
 	bIsAlive = true;
 	CurrentAIState = EMobAIState::Idle;
 
 	// Configure movement speed from definition
-	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
-	{
-		MoveComp->MaxWalkSpeed = MobDefinition.MoveSpeed;
-	}
+	ApplyEffectiveMoveSpeed();
 
 	// Spiders are wider and shorter
 	if (InType == EMobType::Spider)
@@ -153,10 +237,27 @@ void AMobCharacter::InitializeMob(EMobType InType, AWorldGenerator* InWorldGen)
 		GetCapsuleComponent()->SetCapsuleHalfHeight(50.0f);
 		GetCapsuleComponent()->SetCapsuleRadius(60.0f);
 	}
+	else if (InType == EMobType::WeepingAngel)
+	{
+		GetCapsuleComponent()->SetCapsuleHalfHeight(95.0f);
+		GetCapsuleComponent()->SetCapsuleRadius(38.0f);
+	}
+
+	// Capsule size can change per type; re-align the mesh feet with its bottom.
+	ApplyMeshYawOffset();
+	ApplyMeshGroundOffset();
 
 	UE_LOG(LogTemp, Log, TEXT("MobCharacter: Initialized %s (HP: %.0f, Speed: %.0f)"),
 		*StaticEnum<EMobType>()->GetDisplayNameTextByValue(static_cast<int64>(InType)).ToString(),
 		CurrentHealth, MobDefinition.MoveSpeed);
+
+	if (UWorld* World = GetWorld())
+	{
+		if (UEntityRecordSubsystem* Records = World->GetSubsystem<UEntityRecordSubsystem>())
+		{
+			Records->UpdateRecordFromActor(this);
+		}
+	}
 }
 
 void AMobCharacter::GetMobTexturePaths(EMobType InType, FString& OutBaseColor, FString& OutNormal, FString& OutSpecular)
@@ -181,6 +282,10 @@ void AMobCharacter::GetMobTexturePaths(EMobType InType, FString& OutBaseColor, F
 	case EMobType::Creeper:
 		FolderName = TEXT("creeper");
 		AssetName = TEXT("creeper");
+		break;
+	case EMobType::WeepingAngel:
+		FolderName = TEXT("weeping_angel");
+		AssetName = TEXT("weeping_angel");
 		break;
 	default:
 		FolderName = TEXT("zombie");
@@ -209,32 +314,98 @@ void AMobCharacter::Tick(float DeltaTime)
 
 // ==================== HEALTH ====================
 
-float AMobCharacter::ApplyMobDamage(float DamageAmount, AActor* DamageSource)
+float AMobCharacter::ApplyMobDamage(float DamageAmount, AActor* DamageSource, const bool bIgnoreArmor)
 {
-	if (!bIsAlive || DamageAmount <= 0.0f)
+	if (!bIsAlive || DamageAmount <= 0.0f || MobDefinition.bInvulnerable)
 	{
 		return 0.0f;
 	}
 
-	const float ActualDamage = FMath::Min(DamageAmount, CurrentHealth);
-	CurrentHealth -= ActualDamage;
+	// Armor lives in GAS; the definition seeds it and effects may change it later.
+	const float MitigatedDamage = (!bIgnoreArmor && AttributeSet)
+		? UCharacterAttributeSet::ComputeDamageAfterArmor(DamageAmount, AttributeSet->GetArmor())
+		: DamageAmount;
 
-	// Knockback
-	if (DamageSource)
+	float ActualDamage = 0.0f;
+	if (bAbilitySystemInitialized && AbilitySystemComponent && AttributeSet)
 	{
-		const FVector KnockDir = (GetActorLocation() - DamageSource->GetActorLocation()).GetSafeNormal2D();
-		LaunchCharacter(KnockDir * 400.0f + FVector(0, 0, 200.0f), false, false);
+		const float HealthBefore = AttributeSet->GetHealth();
+		PendingDamageInstigator = DamageSource;
+		CharacterGameplayEffects::ApplyDamage(AbilitySystemComponent, MitigatedDamage);
+		PendingDamageInstigator.Reset();
+		CurrentHealth = AttributeSet->GetHealth();
+		ActualDamage = FMath::Max(0.0f, HealthBefore - CurrentHealth);
+	}
+	else
+	{
+		ActualDamage = FMath::Min(MitigatedDamage, CurrentHealth);
+		CurrentHealth -= ActualDamage;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("Mob %s took %.1f damage (HP: %.1f/%.1f)"),
-		*GetName(), ActualDamage, CurrentHealth, MobDefinition.MaxHealth);
+	if (ActualDamage <= 0.0f)
+	{
+		return 0.0f;
+	}
 
-	if (CurrentHealth <= 0.0f)
+	// Retaliate: the player (or another pawn) that damaged this mob becomes its target.
+	if (DamageSource)
+	{
+		if (APawn* SourcePawn = Cast<APawn>(DamageSource))
+		{
+			CurrentTarget = SourcePawn;
+			if (UWorld* World = GetWorld())
+			{
+				MemoryBank.SetTarget(
+					SourcePawn,
+					SourcePawn->GetActorLocation(),
+					World->GetTimeSeconds(),
+					TargetMemorySeconds);
+			}
+			if (!MobDefinition.bUseCustomBehavior)
+			{
+				CurrentAIState = EMobAIState::Chase;
+			}
+		}
+	}
+
+	// Knockback
+	if (DamageSource && bIsAlive)
+	{
+		const FVector KnockDir = (GetActorLocation() - DamageSource->GetActorLocation()).GetSafeNormal2D();
+		LastKnockbackVelocity = KnockDir * 400.0f + FVector(0, 0, 200.0f);
+		LaunchCharacter(LastKnockbackVelocity, false, false);
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("Mob %s took %.1f damage (%.1f raw, HP: %.1f/%.1f)"),
+		*GetName(), ActualDamage, DamageAmount, CurrentHealth,
+		AttributeSet ? AttributeSet->GetMaxHealth() : MobDefinition.MaxHealth);
+
+	if (CurrentHealth <= 0.0f && bIsAlive)
 	{
 		HandleDeath(DamageSource);
 	}
 
 	return ActualDamage;
+}
+
+bool AMobCharacter::ApplyBurning(const float DurationSeconds, const float DamagePerTick)
+{
+	if (!bAbilitySystemInitialized || !AbilitySystemComponent || !bIsAlive)
+	{
+		return false;
+	}
+	return CharacterGameplayEffects::ApplyBurning(
+		AbilitySystemComponent, DamagePerTick, DurationSeconds).IsValid();
+}
+
+bool AMobCharacter::ApplyPoison(const float DurationSeconds, const float DamagePerTick)
+{
+	if (!bAbilitySystemInitialized || !AbilitySystemComponent || !bIsAlive)
+	{
+		return false;
+	}
+	return CharacterGameplayEffects::ApplyPoisoning(
+		AbilitySystemComponent, DamagePerTick, DurationSeconds).IsValid();
 }
 
 // ==================== SUNLIGHT ====================
@@ -276,39 +447,70 @@ UDayNightCycleSystem* AMobCharacter::GetDayNightCycle() const
 	return nullptr;
 }
 
+bool AMobCharacter::IsSunlightBurning() const
+{
+	UDayNightCycleSystem* DayNight = GetDayNightCycle();
+	if (!DayNight || !DayNight->IsDay())
+	{
+		return false;
+	}
+	// No burning during rain (weather protects mobs, like Minecraft).
+	if (DayNight->GetWeatherState() == static_cast<int32>(EWeatherState::Rain))
+	{
+		return false;
+	}
+	return IsExposedToSky();
+}
+
+void AMobCharacter::UpdateSunlightBurnState()
+{
+	if (!bIsAlive || !MobDefinition.bBurnsInSunlight || !IsSunlightBurning())
+	{
+		if (SunBurnHandle.IsValid() && AbilitySystemComponent)
+		{
+			AbilitySystemComponent->RemoveActiveGameplayEffect(SunBurnHandle);
+			SunBurnHandle.Invalidate();
+		}
+		return;
+	}
+
+	if (bAbilitySystemInitialized && AbilitySystemComponent)
+	{
+		if (!SunBurnHandle.IsValid())
+		{
+			// Long duration: the handle is removed explicitly when the mob leaves sunlight.
+			SunBurnHandle = CharacterGameplayEffects::ApplyBurning(
+				AbilitySystemComponent, 1.0f, 60.0f);
+		}
+	}
+	else
+	{
+		// Legacy fallback for mobs without a GAS.
+		ApplyMobDamage(1.0f, nullptr, true);
+	}
+}
+
 void AMobCharacter::ProcessSunlightBurning(float DeltaTime)
 {
 	if (!MobDefinition.bBurnsInSunlight)
 	{
+		UpdateSunlightBurnState();
 		return;
 	}
 
-	UDayNightCycleSystem* DayNight = GetDayNightCycle();
-	if (!DayNight || !DayNight->IsDay())
+	if (!IsSunlightBurning())
 	{
 		SunBurnAccumulator = 0.0f;
+		UpdateSunlightBurnState();
 		return;
 	}
 
-	// No burning during rain.
-	if (DayNight->GetWeatherState() == static_cast<int32>(EWeatherState::Rain))
-	{
-		SunBurnAccumulator = 0.0f;
-		return;
-	}
-
-	if (!IsExposedToSky())
-	{
-		SunBurnAccumulator = 0.0f;
-		return;
-	}
-
-	// Burn in sunlight: 1 HP per second
+	// One burn-state refresh per second; the DOT itself ticks through GAS.
 	SunBurnAccumulator += DeltaTime;
 	if (SunBurnAccumulator >= 1.0f)
 	{
 		SunBurnAccumulator -= 1.0f;
-		ApplyMobDamage(1.0f, nullptr);
+		UpdateSunlightBurnState();
 	}
 }
 
@@ -369,6 +571,11 @@ APawn* AMobCharacter::FindClosestPlayer() const
 
 void AMobCharacter::TickAIStateMachine(float DeltaTime)
 {
+	if (MobDefinition.bUseCustomBehavior)
+	{
+		return;
+	}
+
 	RepathTimer = FMath::Max(0.0f, RepathTimer - DeltaTime);
 	if (CurrentAIState != EMobAIState::Chase)
 	{
@@ -394,10 +601,7 @@ void AMobCharacter::TickAIStateMachine(float DeltaTime)
 	if (UDayNightCycleSystem* DayNight = GetDayNightCycle())
 	{
 		WeatherAggressionMultiplier = DayNight->GetMobAggressionMultiplier();
-		if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
-		{
-			MoveComp->MaxWalkSpeed = MobDefinition.MoveSpeed * WeatherAggressionMultiplier;
-		}
+		ApplyEffectiveMoveSpeed();
 	}
 
 	AActor* Target = MemoryBank.GetActor(EMobMemoryType::TargetActor, NowSeconds);
@@ -820,6 +1024,22 @@ void AMobCharacter::ProcessAttack(float DeltaTime, AActor* Target)
 		if (PlayerVitals)
 		{
 			PlayerVitals->ApplyDamage(MobDefinition.AttackDamage, this);
+
+			if (PlayerVitals->bIsAlive)
+			{
+				if (ACharacter* TargetCharacter = Cast<ACharacter>(Target))
+				{
+					const FVector KnockDir = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+					TargetCharacter->LaunchCharacter(
+						KnockDir * 350.0f + FVector(0.0f, 0.0f, 220.0f), false, false);
+				}
+			}
+
+			// Spiders inject poison; poison cannot kill on its own.
+			if (MobType == EMobType::Spider && PlayerVitals->bIsAlive)
+			{
+				PlayerVitals->ApplyPoison(4.0f, 1.0f);
+			}
 		}
 
 		UE_LOG(LogTemp, Log, TEXT("Mob %s attacked player for %.1f damage"), *GetName(), MobDefinition.AttackDamage);
@@ -898,6 +1118,113 @@ void AMobCharacter::ProcessExplosion(float DeltaTime, AActor* Target)
 }
 
 // ==================== STATE TREE / BEHAVIOR HELPERS (ADR-0009) ====================
+
+void AMobCharacter::SetInvulnerable(const bool bNewInvulnerable)
+{
+	MobDefinition.bInvulnerable = bNewInvulnerable;
+}
+
+void AMobCharacter::ApplyMeshYawOffset()
+{
+	if (USkeletalMeshComponent* MeshComponent = GetMesh())
+	{
+		FRotator Relative = MeshComponent->GetRelativeRotation();
+		Relative.Yaw = MeshYawOffsetDegrees;
+		MeshComponent->SetRelativeRotation(Relative);
+	}
+}
+
+void AMobCharacter::ApplyMeshGroundOffset()
+{
+	if (USkeletalMeshComponent* MeshComponent = GetMesh())
+	{
+		const float HalfHeight = GetCapsuleComponent()
+			? GetCapsuleComponent()->GetScaledCapsuleHalfHeight()
+			: 90.0f;
+		FVector RelativeLocation = MeshComponent->GetRelativeLocation();
+		RelativeLocation.Z = -HalfHeight;
+		MeshComponent->SetRelativeLocation(RelativeLocation);
+	}
+}
+
+UAbilitySystemComponent* AMobCharacter::GetAbilitySystemComponent() const
+{
+	return AbilitySystemComponent;
+}
+
+void AMobCharacter::InitializeAbilitySystem()
+{
+	if (bAbilitySystemInitialized || !AbilitySystemComponent)
+	{
+		return;
+	}
+
+	UAbilitySystemGlobals::Get().InitGlobalData();
+	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+	if (AttributeSet)
+	{
+		AbilitySystemComponent->AddAttributeSetSubobject(AttributeSet.Get());
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(
+			UCharacterAttributeSet::GetHealthAttribute())
+			.AddUObject(this, &AMobCharacter::OnHealthAttributeChanged);
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(
+			UCharacterAttributeSet::GetMoveSpeedAttribute())
+			.AddUObject(this, &AMobCharacter::OnMoveSpeedAttributeChanged);
+	}
+	bAbilitySystemInitialized = true;
+}
+
+void AMobCharacter::InitializeGASAttributes()
+{
+	if (!AttributeSet)
+	{
+		return;
+	}
+
+	AttributeSet->InitializeAttributes(
+		MobDefinition.MaxHealth,
+		MobDefinition.MaxStamina,
+		MobDefinition.Armor,
+		MobDefinition.AttackDamage,
+		MobDefinition.MoveSpeed);
+	CurrentHealth = AttributeSet->GetHealth();
+}
+
+void AMobCharacter::OnHealthAttributeChanged(const FOnAttributeChangeData& Data)
+{
+	CurrentHealth = Data.NewValue;
+	if (CurrentHealth <= 0.0f && bIsAlive)
+	{
+		HandleDeath(PendingDamageInstigator.Get());
+	}
+}
+
+void AMobCharacter::OnMoveSpeedAttributeChanged(const FOnAttributeChangeData&)
+{
+	ApplyEffectiveMoveSpeed();
+}
+
+void AMobCharacter::ApplyEffectiveMoveSpeed()
+{
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		const float BaseSpeed = AttributeSet ? AttributeSet->GetMoveSpeed() : MobDefinition.MoveSpeed;
+		MoveComp->MaxWalkSpeed = BaseSpeed * FMath::Max(0.0f, WeatherAggressionMultiplier);
+	}
+}
+
+void AMobCharacter::SetHealthValue(const float NewHealth)
+{
+	if (bAbilitySystemInitialized && AttributeSet)
+	{
+		AttributeSet->SetHealth(FMath::Clamp(NewHealth, 0.0f, AttributeSet->GetMaxHealth()));
+		CurrentHealth = AttributeSet->GetHealth();
+	}
+	else
+	{
+		CurrentHealth = FMath::Clamp(NewHealth, 0.0f, MobDefinition.MaxHealth);
+	}
+}
 
 void AMobCharacter::StartPatrol()
 {
@@ -985,6 +1312,20 @@ void AMobCharacter::HandleDeath(AActor* Killer)
 {
 	bIsAlive = false;
 	CurrentAIState = EMobAIState::Idle;
+
+	if (SunBurnHandle.IsValid() && AbilitySystemComponent)
+	{
+		AbilitySystemComponent->RemoveActiveGameplayEffect(SunBurnHandle);
+		SunBurnHandle.Invalidate();
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		if (UEntityRecordSubsystem* Records = World->GetSubsystem<UEntityRecordSubsystem>())
+		{
+			Records->RemoveRecord(EntityId);
+		}
+	}
 
 	UE_LOG(LogTemp, Log, TEXT("Mob %s died. Killer: %s"), *GetName(), Killer ? *Killer->GetName() : TEXT("None"));
 

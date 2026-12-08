@@ -144,9 +144,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Settings")
 	AActor* SunLightActor = nullptr;
 
-	/** Fixed exposure (EV100) used at noon; the vault lights the level in physical units. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Exposure", meta = (ClampMin = "8.0", ClampMax = "18.0"))
-	float DayExposureEV100 = 13.5f;
+	/**
+	 * Fixed exposure (EV100) used at noon; the vault lights the level in physical units.
+	 * Capped at 12 so the Lumen cached-lighting pre-exposure range [-8, 12] is not clipped.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Exposure", meta = (ClampMin = "8.0", ClampMax = "12.0"))
+	float DayExposureEV100 = 12.0f;
 
 	/** Fixed exposure (EV100) used at night; lower values keep the night dark and moody. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Exposure", meta = (ClampMin = "2.0", ClampMax = "14.0"))

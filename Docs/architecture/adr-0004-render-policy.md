@@ -37,6 +37,10 @@ cost/effort ratio in the project.
 4. **VSM shadows are disabled on small dynamic objects.** Torches, debris,
    pickups, XP orbs and the crack overlay cast no dynamic shadow. Only the sun,
    the player and mobs cast shadows.
+5. **Virtual Shadow Maps are disabled project-wide.** The terrain consists of broad
+   non-Nanite `ProceduralMeshComponent` chunks; VSM reports a non-Nanite marking-job-queue
+   overflow on them. Cascaded shadow maps are the supported shadow path until the custom
+   scene proxy / Nanite-compatible terrain work lands.
 
 ## Consequences
 
@@ -45,7 +49,8 @@ cost/effort ratio in the project.
   simple enough for a small team.
 - **Negative:** no RT reflections on the default preset; Nanite cannot help the
   terrain (acceptable — the terrain's cost is addressed by the proxy-scene work in
-  voxel-performance-plan lot 3).
+  voxel-performance-plan lot 3). VSM-specific contact shadow quality is traded for a
+  stable cascaded-shadow path on procedural terrain.
 - **Risk:** if a future art direction requires RT reflections, the opt-in preset
   must be validated against the streaming mesh updates.
 

@@ -25,7 +25,7 @@ This document details the C++ subsystem architecture, class hierarchy, delegates
 
  Player Pawn Components:
  ├── UBaublesSystem           (Dedicated 5-slot tool equipment)
- ├── UPlayerVitalSystem       (Health, natural regen, XP leveling)
+ ├── UPlayerVitalSystem       (GAS stats, regen, stamina, armor, XP leveling)
  └── UQuickSlotsInventory     (9-slot quickbar, dynamic opacity, IA_DropItem launch)
 ```
 
@@ -100,6 +100,14 @@ on the Game Thread.
   fixed-step Hz, catch-up bounds, work budget, and probe periods.
 - **Instrumentation**: world streaming, day/night, player vitals, mob spawner, mob update, and mob
   sunlight paths record one observed execution and expose Unreal Insights scopes.
+- **Chunk domains**: `AWorldGenerator` derives `Loaded`, `Visible`, `BlockTicking`,
+  `EntityTicking`, and `CollisionActive` from `FChunkTicketManager` player tickets. Spawning,
+  generic mob updates, and Angel updates require `EntityTicking`; simulation distance is capped
+  by render distance.
+- **Entity records**: `UEntityRecordSubsystem` gives every mob a stable id and `FEntityRecord`.
+  Actors leaving `EntityTicking` are captured into records and destroyed; records whose chunks
+  become simulated are reactivated with preserved type/health. Records persist in
+  `SaveGames/World_<seed>/Entities.dat` (versioned binary).
 - **Diagnostics**: `mdw.Sim.DumpTelemetry` logs scheduler counters and observed cadence per path.
 - **Reference capture**: `mdw.Sim.Reference.Start [label] [seconds] [quit]` /
   `mdw.Sim.Reference.Stop` writes a per-frame CSV to `Saved/Profiling/`. Headless equivalent:
@@ -231,22 +239,75 @@ Structure representing an individual tool instance.
 ---
 
 ### 8. `UPlayerVitalSystem` (`UActorComponent`)
-Player health and progression manager.
+Player vitals facade over GAS plus XP progression. See ADR-0023.
 
+- **GAS ownership**: resolves the owning Pawn's `UAbilitySystemComponent`; creates and registers
+  one when absent, then adds the shared `UCharacterAttributeSet`. The existing player Blueprint
+  needs no reparenting.
+- **Shared attributes**: `Health`, `MaxHealth`, `Stamina`, `MaxStamina`, `Armor`, `AttackPower`,
+  `MoveSpeed`, and the `Damage`/`Healing`/`Poison` meta attributes.
 - **Properties**:
-  - `MaxHealth = 20.0f`, `CurrentHealth = 20.0f`
+  - `MaxHealth = 20.0f`, `CurrentHealth = 20.0f` (mirror)
+  - `MaxStamina = 100.0f`, `CurrentStamina = 100.0f` (mirror), `StaminaRegenRate = 10.0f`
+  - `Armor = 0.0f` (starting, clamped 0–20), `AttackPower = 1.0f` (starting)
   - `bRegenEnabled = true`, `RegenRate = 0.25f` (1 HP every 4s)
+  - `bAutoRespawn = true`, `RespawnDelaySeconds = 3.0f`
   - `CurrentXP = 0`, `XPToNextLevel = 7`, `Level = 0`, `XPProgress = 0.0f`
 - **Key Functions**:
-  - `float ApplyDamage(float DamageAmount, AActor* DamageSource)`: Deals damage, updates health, triggers death if $\le 0$.
-  - `float Heal(float HealAmount)`: Restores health up to `MaxHealth`.
-  - `void AddXP(int32 Amount)`: Awards XP, advances level using $XP = 7 + (Level \times 3)$.
-  - `void Respawn(const FVector& SpawnLocation)`: Restores full health and marks alive.
+  - `float ApplyDamage(float DamageAmount, AActor* DamageSource)`: applies armor mitigation, then
+    an instant `UCharacterDamageEffect`; returns actual health lost.
+  - `float Heal(float HealAmount)`: applies `UCharacterHealingEffect`; returns actual health
+    restored.
+  - `bool ApplyBurning(float Duration, float DamagePerTick)`: periodic fire DOT through GAS.
+  - `bool ApplyPoison(float Duration, float DamagePerTick)`: periodic poison DOT; clamps at 1 HP.
+  - `void ClearDamageOverTime()`: removes active burning and poison (used on respawn).
+  - `bool ConsumeStamina(float)`, `float RestoreStamina(float)`: GAS stamina writes.
+  - `void SetArmor(float)`, `void SetAttackPower(float)`: GAS stat writes.
+  - `void AddXP(int32 Amount)`: awards XP, advances level using $XP = 7 + (Level \times 3)$.
+  - `void Respawn(const FVector& SpawnLocation)`: restores full health through GAS, clears DOTs,
+    restores movement, and teleports.
+- **Death**: `HandleDeath` stops movement, broadcasts `OnPlayerDied`, and schedules an automatic
+  respawn above the predicted terrain at the death column after `RespawnDelaySeconds`.
 - **Delegates**:
   - `OnHealthChanged(float NewHealth, float MaxHealth, float DamageAmount)`
+  - `OnStaminaChanged(float NewStamina, float MaxStamina)`
   - `OnXPChanged(int32 CurrentXP, int32 XPToNextLevel, int32 Level)`
   - `OnLevelUp(int32 NewLevel)`
   - `OnPlayerDied()`
+
+#### GAS attribute set and effects (`GAS/`)
+
+- `UCharacterAttributeSet` is shared by the player and every enemy: `Health`, `MaxHealth`,
+  `Stamina`, `MaxStamina`, `Armor`, `AttackPower`, `MoveSpeed`, plus the `Damage`, `Healing`, and
+  `Poison` meta attributes. `PreAttributeChange` clamps health/stamina to their maxima, armor to
+  `[0, 20]`, and meta attributes to `>= 0`.
+- `UCharacterDamageEffect` and `UCharacterHealingEffect` are instant `UGameplayEffect`s using the
+  native SetByCaller tags `Data.Damage` and `Data.Healing`. `PostGameplayEffectExecute` consumes
+  the meta attribute, resets it, and clamps Health.
+- `UCharacterBurningEffect` and `UCharacterPoisoningEffect` are periodic effects (1 s period,
+  1 damage/tick by default) using `Data.Damage` and `Data.Poison`. Burning can kill; poison clamps
+  health at 1. Both refresh their duration without resetting the tick timer.
+- Armor mitigation uses the zero-toughness Minecraft formula:
+  `damage * (1 - min(20, max(armor / 5, armor - damage / 2)) / 25)`.
+- `MoveSpeed` changes are applied to `UCharacterMovementComponent::MaxWalkSpeed`.
+
+#### Player melee combat (`UPlayerVitalSystem` + `AWorldGenerator`)
+
+- `AWorldGenerator::EnsureMeleeBound()` binds `IA_Break` **Started and Triggered** on the
+  **PlayerController's** `UEnhancedInputComponent`, which has higher priority than the Pawn. Each
+  tick, `UpdateMeleeInputConsumption()` checks the crosshair with
+  `UPlayerVitalSystem::FindMeleeTarget`; when a mob is in reach, both bindings consume the action so
+  the Blueprint destroy graph (which listens to Started **and Ongoing**) cannot start mining the
+  block behind the mob. When no mob is targeted, consumption is off and the Blueprint miner receives
+  the click normally.
+- `UPlayerVitalSystem::TryMeleeAttack()` sweeps a 35 cm sphere on `ECC_Pawn` up to
+  `MeleeAttackRange` (300 cm), rejects targets without line of sight or outside a 0.35 forward dot,
+  then calls `AMobCharacter::ApplyMobDamage`. It ignores attacks while the mouse cursor is shown.
+- Damage is `max(UnarmedAttackDamage = 3, equipped sword damage)` plus any attack power above 1.
+  `MeleeAttackCooldown = 0.35 s`.
+- On hit, the mob receives a 400 cm/s horizontal + 200 cm/s vertical knockback and sets the player
+  as its memory target, so it retaliates.
+- `AGameplayPlayerController::TryMeleeAttack()` remains a thin wrapper for UI/Blueprint callers.
 
 ---
 
@@ -300,30 +361,50 @@ Manages planetary daylight progression, sunlight calculations and the weather st
 ---
 
 ### 10. `UMobSpawnerSystem` (`UActorComponent`)
-Handles natural creature density with deterministic, capped group spawning.
-GDD: `design/gdd/natural-spawning.md`.
+Handles natural creature density with deterministic, capped solo spawns distributed around the
+player. GDD: `design/gdd/natural-spawning.md`.
 
 - **Properties**:
   - `MaxMobCap = 20` (global), `ActiveSpawnCategory = Monster`
   - `CategorySettings`: per-category `MaxMobs` (20), `LocalCap` (12 within 64 blocks),
-    attempts/cycle (4), group size (1–4), light band (0–6), and weighted type table.
+    attempts/cycle (6), group size (1–1 by default), light band (0–6), and weighted type table.
+  - `bSoloSpawnDistribution = true`: forces single-mob spawns and independent random positions
+    around the player; existing maps with serialized 1–4 groups are clamped at BeginPlay.
   - `MinSpawnDistance = 2400.0f` (24 blocks), `MaxSpawnDistance = 12800.0f` (128 blocks)
   - `SpawnInterval = 2.0f`, `TorchLightRadius = 5` blocks
 - **Key Functions**:
   - `int32 CalculateLightLevel(const FIntVector& VoxelPos) const`: Combines torch proximity with sky exposure to compute 0–15 light level.
-  - `AMobCharacter* SpawnMob(TSubclassOf<AMobCharacter> MobClass, const FVector& Location)`: Instantiates a mob from a Blueprint class (BP_Mob_*) resolved via DT_Mobs / `MobClasses`.
+  - `AMobCharacter* SpawnMob(TSubclassOf<AMobCharacter> MobClass, const FVector& Location)`: Instantiates a mob from a Blueprint class (BP_Mob_*) resolved via DT_Mobs / `MobClasses`, then spawns its default AI controller.
   - `AMobCharacter* SpawnMobByType(EMobType MobType, const FVector& Location)`: Legacy fallback (deprecated).
   - `GetActiveMobCountInCategory(Category, Center, RadiusBlocks)`: living count used by local caps.
   - `IsSpawnableFloorBlock(BlockID)`: rejects water, foliage, glass, bedrock, torches, fences, and doors.
   - `ProcessSpawnCycle()`: seeds `FMobSpawnCycleRandom` from world seed + simulation tick +
-    cycle + player index, validates loaded columns, then spawns bounded groups.
-  - `ProcessDespawn()`: removes mobs beyond the hard distance.
+    cycle + player index, validates loaded columns, then spawns one mob per attempt at a new
+    random angle/distance.
+  - `ResolveSpawnColumn()`: requires a predicted-height match (±24 blocks), a real
+    `ECC_WorldStatic` floor trace, and `EntityTicking | CollisionActive` before spawning.
 - **Determinism**: no `FMath::Rand` in the natural cycle; angle, distance, type, group size, yaw,
   and jitter all come from the seeded stream.
 - **Validation**: `MinecraftDeWish.Mob.SpawnConditions` covers defaults, floor classification,
   caps, weighted selection, group bounds, and seed reproduction.
 
 ---
+
+### 10.1 Weeping Angel (`BP_WeepingAngel` + `UWeepingAngelComponent`)
+
+The primary predator. It is a child of `AMobCharacter` with a `StaticMeshComponent` pose mesh
+and a native behavior component. It does not use the generic mob goal scheduler.
+
+- **Movement gate**: `IsDark AND NOT IsObserved`; a lit room at night freezes it.
+- **Observation**: player FOV 55° half-angle, 25-block range, head/torso occlusion trace, 0.15 s
+  latch. `SetExternallyObserved` is the future camera/operator hook.
+- **Contact**: instant player kill at 1.5 blocks.
+- **Breach**: one adjacent non-bedrock block per 5 s while blocked and unobserved.
+- **Hearing**: binds `AWorldGenerator::OnNoiseEmitted`; wall attenuation is 4 blocks per solid.
+- **Poses**: swaps between Idle/Stalk/Attack static meshes by state.
+- **Invulnerability**: `FMobDefinition::bInvulnerable` until `SetInvulnerable(false)`.
+- **Asset**: `Content/Blueprints/Mobs/BP_WeepingAngel.uasset`.
+- **Tests**: `MinecraftDeWish.Angel.ObservationRules`, `MinecraftDeWish.Angel.Definition`.
 
 ### 11. `AMobCharacter` (`ACharacter`)
 Autonomous hostile creature pawn.
@@ -332,7 +413,25 @@ Autonomous hostile creature pawn.
 > AI/spider-climb/anim-state run on a 10 Hz timer. Behavior decisions are
 > intended to move to a StateTree (`ST_Mob_Behavior`) via an AIController.
 
-- **Mob Types**: `Zombie`, `Skeleton`, `Spider`, `Creeper`.
+- **Mob Types**: `Zombie`, `Skeleton`, `Spider`, `Creeper`, `WeepingAngel`.
+- **GAS**: implements `IAbilitySystemInterface`; owns an `AbilitySystemComponent` and the shared
+  `UCharacterAttributeSet`. `FMobDefinition` seeds health, stamina, armor, attack power, and move
+  speed. Damage/healing use the instant GAS effects; sunlight, burning, and poison use periodic
+  effects. `ApplyMobDamage(Damage, Source, bIgnoreArmor)` is the single damage entry point.
+- **Combat**: non-lethal damage applies knockback (`LastKnockbackVelocity`, 400 cm/s horizontal +
+  200 cm/s vertical) and records the attacker in `FMobMemoryBank`, so the mob retaliates. Melee
+  attacks damage the player and knock them back; arrows do the same at lower strength. Spiders
+  apply a 4 s poison (1 damage/s, cannot kill).
+- **Grounding**: the skeletal mesh pivot is at the feet, so the mesh is offset to
+  `-CapsuleHalfHeight` (including component scale) in the constructor, `BeginPlay`, and
+  `InitializeMob`. The spawner only uses chunks with `EntityTicking | CollisionActive`, requires a
+  real floor trace, places the capsule bottom 2 cm above the surface, and compensates when
+  `InitializeMob` resizes the capsule (spider). This prevents floating or falling through unloaded
+  collision. Mobs that end up far below the predicted surface are removed.
+- **Movement**: `bRunPhysicsWithNoController = true` is enforced in the constructor and BeginPlay,
+  so `AddMovementInput`, wandering, chase, and `LaunchCharacter` knockback simulate even when a
+  runtime-spawned mob has no controller. The spawner also calls `SpawnDefaultController()` for
+  normal mobs so AI perception works; the Angel keeps its custom controller-free behavior.
 - **Key Functions**:
   - `static void GetMobTexturePaths(EMobType InType, FString& OutBaseColor, FString& OutNormal, FString& OutSpecular)`: Returns Patrix entity PBR texture paths.
 - **Navigation**: `Private/Navigation/VoxelPathfinder.cpp` provides bounded A* over floor voxels
@@ -344,7 +443,9 @@ Autonomous hostile creature pawn.
   last-seen location. Perception refreshes are staggered every 0.2 s.
   GDD: `design/gdd/mob-ai.md`.
 - **Key Behaviors**:
-  - **Sunlight Burning**: Mobs with `bBurnsInSunlight` take 1 HP/s when exposed to open sky during daytime.
+  - **Sunlight Burning**: `bBurnsInSunlight` mobs receive a GAS burning DOT while exposed to open
+    sky during daytime; the effect is removed when they enter shade, rain, or night. Burning
+    bypasses armor.
   - **Spider Wall Climbing**: Raycasts ahead; when obstructed by vertical blocks, applies upward vertical climbing velocity.
   - **Creeper Detonation**: Activates 1.5s fuse timer near player, detonates with radial damage and a 3-block crater voxel break.
   - **Death & Drops**: Releases loot items from `FMobDropEntry` tables and spawns `AXPOrbPickup` physical actors.

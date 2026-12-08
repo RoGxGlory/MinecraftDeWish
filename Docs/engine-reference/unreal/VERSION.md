@@ -25,14 +25,14 @@ Before writing engine API code for this project:
 ## Installed Engine Location (this machine)
 
 - **Installed build:** 5.8.2 (CL 56702186, compatible CL 55116800)
-- **Install root:** `F:\Developpement\UE_5.8`
-- **Binaries (Win64):** `F:\Developpement\UE_5.8\Engine\Binaries\Win64`
-- **Editor (GUI):** `F:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe`
-- **Editor (CLI):** `F:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`
-- **Unreal Build Tool:** `F:\Developpement\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.exe`
-- **Build script:** `F:\Developpement\UE_5.8\Engine\Build\BatchFiles\Build.bat`
-- **Engine source:** `F:\Developpement\UE_5.8\Engine\Source`
-- **Build.version:** `F:\Developpement\UE_5.8\Engine\Build\Build.version`
+- **Install root:** `D:\Developpement\UE_5.8`
+- **Binaries (Win64):** `D:\Developpement\UE_5.8\Engine\Binaries\Win64`
+- **Editor (GUI):** `D:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe`
+- **Editor (CLI):** `D:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`
+- **Unreal Build Tool:** `D:\Developpement\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.exe`
+- **Build script:** `D:\Developpement\UE_5.8\Engine\Build\BatchFiles\Build.bat`
+- **Engine source:** `D:\Developpement\UE_5.8\Engine\Source`
+- **Build.version:** `D:\Developpement\UE_5.8\Engine\Build\Build.version`
 
 UE is **not** under `C:\Program Files\Epic Games\` on this machine (3 drives). If these paths
 fail, follow the (re)location procedure in `.opencode/docs/technical-preferences.md`

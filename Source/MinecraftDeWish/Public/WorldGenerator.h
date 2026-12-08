@@ -12,11 +12,15 @@
 #include "VoxelStructureGenerator.h"
 #include "DayNightCycleSystem.h"
 #include "MobSpawnerSystem.h"
+#include "World/ChunkSimulationDomains.h"
 #include "WorldGenerator.generated.h"
 
 class AChunkActor;
 class ABlockHighlightActor;
 class ABlockCrackActor;
+class APlayerController;
+class UEnhancedInputComponent;
+class UInputAction;
 class UMaterialParameterCollection;
 class UPointLightComponent;
 
@@ -120,6 +124,17 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "World Generation|Settings", meta = (ClampMin = "2", ClampMax = "64"))
 	int32 RenderDistance = DefaultRenderDistance;
+
+	/**
+	 * Radius in chunks where block and entity simulation runs. Capped by RenderDistance so a
+	 * simulated chunk is always streamed in. Minecraft separates this from render distance.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "World Generation|Simulation", meta = (ClampMin = "1", ClampMax = "64"))
+	int32 SimulationDistance = 8;
+
+	/** Radius in chunks that keeps collision/physics representation active. Always at least SimulationDistance. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "World Generation|Simulation", meta = (ClampMin = "1", ClampMax = "64"))
+	int32 CollisionActiveDistance = 8;
 
 	/** Shipped default for the leaf rendering mode. */
 	static constexpr bool DefaultFastLeaves = true;
@@ -550,6 +565,25 @@ public:
 	UFUNCTION(BlueprintPure, Category = "World Generation|Diagnostics")
 	int32 GetActiveChunkCount() const { return ActiveChunks.Num(); }
 
+	/** True when the chunk may run entity AI, spawning, and entity simulation. */
+	UFUNCTION(BlueprintPure, Category = "World Generation|Simulation")
+	bool IsChunkEntityTicking(const FChunkCoord& Coord) const;
+
+	/** True when a world location falls in an entity-ticking chunk. */
+	UFUNCTION(BlueprintPure, Category = "World Generation|Simulation")
+	bool IsWorldLocationEntityTicking(const FVector& WorldLocation) const;
+
+	/** True when a world location falls in a block-ticking chunk. */
+	UFUNCTION(BlueprintPure, Category = "World Generation|Simulation")
+	bool IsWorldLocationBlockTicking(const FVector& WorldLocation) const;
+
+	/** Derived residency/simulation flags for one chunk. */
+	EChunkDomainFlags GetChunkDomains(const FChunkCoord& Coord) const;
+
+	/** Number of chunks currently flagged as entity-ticking. */
+	UFUNCTION(BlueprintPure, Category = "World Generation|Diagnostics")
+	int32 GetEntityTickingChunkCount() const;
+
 	/** Number of chunks queued for generation that have not been spawned yet. */
 	UFUNCTION(BlueprintPure, Category = "World Generation|Diagnostics")
 	int32 GetPendingGenerationCount() const { return GenerationQueue.Num(); }
@@ -807,6 +841,9 @@ private:
 	FChunkCoord CurrentPlayerChunkCoord;
 	bool bHasPlayerCoord = false;
 
+	/** Ticket-derived chunk domains. Player tickets are rebuilt whenever streaming updates. */
+	FChunkTicketManager ChunkTickets;
+
 	/** Max chunk meshes rebuilt per streaming tick when a rendering setting changes them all. */
 	static constexpr int32 MaxChunkRemeshesPerTick = 8;
 
@@ -1057,6 +1094,16 @@ private:
 	void EnsureDropItemBound();
 	void HandleDropItemAction();
 	bool bDropItemBound = false;
+	void EnsureMeleeBound();
+	void UpdateMeleeInputConsumption();
+	void HandleMeleeAction();
+	bool bMeleeBound = false;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> MeleeBreakAction;
+
+	TWeakObjectPtr<APlayerController> MeleeController;
+	TWeakObjectPtr<UEnhancedInputComponent> MeleeInputComponent;
 
 	// Persistence helpers
 	FString GetChunkSaveFilePath(const FChunkCoord& Coord) const;

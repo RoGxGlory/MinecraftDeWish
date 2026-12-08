@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (2026-11-09) — **0% implemented** |
+| Status | Draft (2026-11-09) — **core mechanics implemented (2026-12-08)** |
 | System owner | game-designer / ai-programmer |
 | Related | `design/gdd/game-concept.md` §5, `design/gdd/npc-colony.md`, `design/levels/LEVEL_DESIGN_FRAMEWORK.md` §4 |
 | Source of truth for the code | `Docs/SYSTEMS_REFERENCE.md` §10–11 (current mob AI), `Docs/MOB_REGISTRY.md` |
@@ -43,11 +43,17 @@ the game knows it.
 ### 3.1 The movement gate (canonical)
 
 ```
-CanMove = (IsDark OR IsNight) AND NOT IsObserved
+CanMove = IsDark AND NOT IsObserved
+IsDark  = LightLevel < AngelLightThreshold (7)
 ```
 
-Both halves are required. A lit interior at midnight freezes them; an unlit cellar at noon
-does not. Daylight under open sky always freezes them.
+Both halves are required. `LightLevel` already encodes night: open-sky moonlight is dark, while
+a lit interior at midnight is not. A lit interior at midnight therefore freezes them; an unlit
+cellar at noon does not. Daylight under open sky always freezes them.
+
+> **Implementation correction (2026-12-08):** the earlier `OR IsNight` formula contradicted the
+> prose and acceptance criterion 3. The implementation follows `IsDark AND NOT IsObserved`;
+> see ADR-0021.
 
 ### 3.2 Observation
 
@@ -281,7 +287,12 @@ Noise loudness (proposed):
 | **NPC operator** | Camera observation | **Not implemented** (`design/gdd/npc-colony.md`) |
 | **Power / electricity** | Camera power | **Not implemented** (`design/gdd/light-and-power.md`) |
 | Voxel destruction | Breaching | Implemented (`BreakBlockAtVoxel`) |
-| `EMobType` | Angel needs an entry | **Not present** — current enum is Zombie/Skeleton/Spider/Creeper |
+| `EMobType` | Angel needs an entry | **Implemented** — `EMobType::WeepingAngel` |
+| Player observation | FOV, range, occlusion, latch | **Implemented** in `UWeepingAngelComponent` |
+| Light gate | `IsDark` | **Implemented** through `VoxelLightQuery` |
+| Contact / breach | Instant kill, 5 s block break | **Implemented** in `UWeepingAngelComponent` |
+| Camera / operator observation | Powered camera with operator | **Not implemented** — `SetExternallyObserved` is the hook |
+| POI nests / convergence | Population | **Not implemented** — placement is still manual |
 
 ---
 

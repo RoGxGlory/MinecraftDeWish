@@ -14,10 +14,11 @@ class AMobCharacter;
 UENUM(BlueprintType)
 enum class EMobType : uint8
 {
-	Zombie   = 0 UMETA(DisplayName = "Zombie"),
-	Skeleton = 1 UMETA(DisplayName = "Skeleton"),
-	Spider   = 2 UMETA(DisplayName = "Spider"),
-	Creeper  = 3 UMETA(DisplayName = "Creeper")
+	Zombie       = 0 UMETA(DisplayName = "Zombie"),
+	Skeleton     = 1 UMETA(DisplayName = "Skeleton"),
+	Spider       = 2 UMETA(DisplayName = "Spider"),
+	Creeper      = 3 UMETA(DisplayName = "Creeper"),
+	WeepingAngel = 4 UMETA(DisplayName = "Weeping Angel")
 };
 
 /** Broad spawning category. Caps and placement rules are evaluated per category. */
@@ -90,6 +91,12 @@ struct MINECRAFTDEWISH_API FMobDefinition
 	float AttackDamage = 3.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Stats")
+	float Armor = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Stats")
+	float MaxStamina = 100.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Stats")
 	float MoveSpeed = 200.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Stats")
@@ -119,6 +126,18 @@ struct MINECRAFTDEWISH_API FMobDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Behavior")
 	float ExplosionFuseTime = 1.5f;
 
+	/** Contact kills the player outright instead of applying ordinary damage. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Behavior")
+	bool bInstantKillOnContact = false;
+
+	/** Ignores damage until a world-level rule explicitly clears the flag. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Behavior")
+	bool bInvulnerable = false;
+
+	/** Specialized C++ behavior owns movement and decisions instead of the generic goal scheduler. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Behavior")
+	bool bUseCustomBehavior = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Drops")
 	TArray<FMobDropEntry> Drops;
 
@@ -133,6 +152,7 @@ struct MINECRAFTDEWISH_API FMobDefinition
 		case EMobType::Zombie:
 			Def.MaxHealth = 20.0f;
 			Def.AttackDamage = 3.0f;
+			Def.Armor = 2.0f;
 			Def.MoveSpeed = 180.0f;
 			Def.AttackRange = 150.0f;
 			Def.DetectionRange = 1600.0f;
@@ -180,6 +200,20 @@ struct MINECRAFTDEWISH_API FMobDefinition
 			Def.ExplosionFuseTime = 1.5f;
 			// Drops: Gunpowder (using Sand as placeholder)
 			Def.Drops.Add({18, 0, 2, 0.66f});
+			break;
+
+		case EMobType::WeepingAngel:
+			Def.MaxHealth = 9999.0f;
+			Def.AttackDamage = 0.0f; // Contact kill is handled by the Angel component.
+			Def.Armor = 20.0f;
+			Def.MoveSpeed = 650.0f;
+			Def.AttackRange = 150.0f;
+			Def.DetectionRange = 2500.0f;
+			Def.XPDrop = 0;
+			Def.bBurnsInSunlight = false;
+			Def.bInstantKillOnContact = true;
+			Def.bInvulnerable = true;
+			Def.bUseCustomBehavior = true;
 			break;
 		}
 

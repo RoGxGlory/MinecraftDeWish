@@ -2,6 +2,7 @@
 #include "MobCharacter.h"
 #include "WorldGenerator.h"
 #include "DayNightCycleSystem.h"
+#include "World/VoxelLightQuery.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Simulation/WorldSimulationSubsystem.h"
@@ -16,9 +17,9 @@ namespace
 		Settings.MaxMobs = 20;
 		Settings.LocalCap = 12;
 		Settings.LocalCapRadiusBlocks = 64.0f;
-		Settings.SpawnAttemptsPerCycle = 4;
+		Settings.SpawnAttemptsPerCycle = 6;
 		Settings.GroupSizeMin = 1;
-		Settings.GroupSizeMax = 4;
+		Settings.GroupSizeMax = 1;
 		Settings.MinLightLevel = 0;
 		Settings.MaxLightLevel = 6;
 		Settings.TypeWeights = {
@@ -53,6 +54,18 @@ void UMobSpawnerSystem::BeginPlay()
 		CategorySettings.Add(MakeDefaultMonsterSettings());
 	}
 
+	if (bSoloSpawnDistribution)
+	{
+		// Existing maps may serialize the old 1-4 group settings; force the solo distribution
+		// at runtime so the world is not made of identical packs.
+		for (FMobSpawnCategorySettings& Settings : CategorySettings)
+		{
+			Settings.GroupSizeMin = 1;
+			Settings.GroupSizeMax = 1;
+			Settings.SpawnAttemptsPerCycle = FMath::Max(Settings.SpawnAttemptsPerCycle, 6);
+		}
+	}
+
 	const auto EnsureMobClass = [this](const EMobType Type, const TCHAR* ClassPath)
 	{
 		if (MobClasses.Contains(Type) && MobClasses[Type])
@@ -68,6 +81,7 @@ void UMobSpawnerSystem::BeginPlay()
 	EnsureMobClass(EMobType::Skeleton, TEXT("/Game/Blueprints/Mobs/BP_Mob_Skeleton.BP_Mob_Skeleton_C"));
 	EnsureMobClass(EMobType::Spider, TEXT("/Game/Blueprints/Mobs/BP_Mob_Spider.BP_Mob_Spider_C"));
 	EnsureMobClass(EMobType::Creeper, TEXT("/Game/Blueprints/Mobs/BP_Mob_Creeper.BP_Mob_Creeper_C"));
+	EnsureMobClass(EMobType::WeepingAngel, TEXT("/Game/Blueprints/Mobs/BP_WeepingAngel.BP_WeepingAngel_C"));
 }
 
 void UMobSpawnerSystem::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -176,9 +190,20 @@ void UMobSpawnerSystem::ProcessSpawnCycle()
 			}
 
 			FVector SpawnPos = Anchor;
-			if (Member > 0 && !FindSpawnPositionNear(Anchor, *Settings, SpawnPos))
+			if (Member > 0)
 			{
-				continue;
+				if (bSoloSpawnDistribution)
+				{
+					// Independent positions around the player, not a clump around the anchor.
+					if (!FindValidSpawnPosition(PlayerLoc, *Settings, SpawnPos))
+					{
+						continue;
+					}
+				}
+				else if (!FindSpawnPositionNear(Anchor, *Settings, SpawnPos))
+				{
+					continue;
+				}
 			}
 
 			AMobCharacter* Mob = nullptr;
@@ -245,6 +270,23 @@ AMobCharacter* UMobSpawnerSystem::SpawnMobWithYaw(
 		const EMobType Type = TypeOverride.Get(Mob->MobType);
 		Mob->InitializeMob(Type, WorldGenerator.Get());
 
+		// InitializeMob can resize the capsule (spider/angel). Keep the feet at the
+		// spawn surface instead of letting the mesh/capsule float above it.
+		const float HalfHeight = Mob->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		const float DeltaZ = HalfHeight - 90.0f;
+		if (!FMath::IsNearlyZero(DeltaZ))
+		{
+			Mob->AddActorWorldOffset(
+				FVector(0.0f, 0.0f, DeltaZ), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+
+		// AutoPossessAI=PlacedInWorld does not cover runtime spawns. Give normal mobs an AI
+		// controller so perception, wandering and chase work; the Angel drives itself.
+		if (Type != EMobType::WeepingAngel && !Mob->GetController())
+		{
+			Mob->SpawnDefaultController();
+		}
+
 		UE_LOG(LogTemp, Log, TEXT("MobSpawner: Spawned %s at %s"),
 			*Mob->GetName(), *Location.ToString());
 	}
@@ -268,6 +310,19 @@ AMobCharacter* UMobSpawnerSystem::SpawnMobByType(EMobType MobType, const FVector
 	if (Mob && WorldGenerator.IsValid())
 	{
 		Mob->InitializeMob(MobType, WorldGenerator.Get());
+
+		const float HalfHeight = Mob->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		const float DeltaZ = HalfHeight - 90.0f;
+		if (!FMath::IsNearlyZero(DeltaZ))
+		{
+			Mob->AddActorWorldOffset(
+				FVector(0.0f, 0.0f, DeltaZ), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+
+		if (MobType != EMobType::WeepingAngel && !Mob->GetController())
+		{
+			Mob->SpawnDefaultController();
+		}
 
 		UE_LOG(LogTemp, Log, TEXT("MobSpawner: Spawned (legacy) %s at %s"),
 			*StaticEnum<EMobType>()->GetDisplayNameTextByValue(static_cast<int64>(MobType)).ToString(),
@@ -487,6 +542,14 @@ bool UMobSpawnerSystem::ResolveSpawnColumn(
 		return false;
 	}
 
+	// A column without a real surface can scan down to bedrock (Z=0) and spawn mobs at the
+	// bottom of the world. Require the scanned height to be close to the generated terrain.
+	const int32 PredictedHeight = WorldGenerator->GetPredictedTerrainHeight(VoxelX, VoxelY);
+	if (FMath::Abs(SurfaceZ - PredictedHeight) > 24)
+	{
+		return false;
+	}
+
 	const FIntVector SpawnVoxel(VoxelX, VoxelY, SurfaceZ + 1);
 	const int32 LightLevel = CalculateLightLevel(SpawnVoxel);
 	if (LightLevel < Settings.MinLightLevel || LightLevel > Settings.MaxLightLevel)
@@ -495,11 +558,50 @@ bool UMobSpawnerSystem::ResolveSpawnColumn(
 	}
 
 	const float BlockScale = WorldGenerator->BlockScale;
-	OutSpawnPosition = FVector(
-		(static_cast<float>(VoxelX) + 0.5f) * BlockScale,
-		(static_cast<float>(VoxelY) + 0.5f) * BlockScale,
-		(static_cast<float>(SurfaceZ) + 1.5f) * BlockScale);
-	return true;
+	const float SurfaceTopZ = (static_cast<float>(SurfaceZ) + 1.0f) * BlockScale;
+	const float SpawnX = (static_cast<float>(VoxelX) + 0.5f) * BlockScale;
+	const float SpawnY = (static_cast<float>(VoxelY) + 0.5f) * BlockScale;
+	OutSpawnPosition = FVector(SpawnX, SpawnY, SurfaceTopZ + 92.0f);
+
+	// The CollisionActive ticket says the chunk *should* have collision, not that the
+	// procedural mesh has finished building it. Require an actual floor hit, otherwise the
+	// mob spawns in the air and falls through the world.
+	UWorld* World = WorldGenerator->GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+
+	FCollisionQueryParams FloorParams(FName(TEXT("MobSpawnFloorTrace")), false);
+	for (const TWeakObjectPtr<AMobCharacter>& ActiveMob : ActiveMobs)
+	{
+		if (AMobCharacter* Mob = ActiveMob.Get())
+		{
+			FloorParams.AddIgnoredActor(Mob);
+		}
+	}
+
+	FHitResult FloorHit;
+	const FVector TraceStart(SpawnX, SpawnY, SurfaceTopZ + 50.0f);
+	const FVector TraceEnd(SpawnX, SpawnY, SurfaceTopZ - 50.0f);
+	if (!World->LineTraceSingleByChannel(
+		FloorHit, TraceStart, TraceEnd, ECC_WorldStatic, FloorParams))
+	{
+		return false;
+	}
+
+	if (FMath::Abs(FloorHit.ImpactPoint.Z - SurfaceTopZ) > 60.0f)
+	{
+		return false;
+	}
+
+	OutSpawnPosition.Z = FloorHit.ImpactPoint.Z + 92.0f;
+
+	// Spawn only where both entity simulation and collision are active.
+	const FChunkCoord SpawnChunk = WorldGenerator->WorldLocationToChunkCoord(OutSpawnPosition);
+	const EChunkDomainFlags Domains = WorldGenerator->GetChunkDomains(SpawnChunk);
+	return EnumHasAnyFlags(Domains, EChunkDomainFlags::EntityTicking)
+		&& EnumHasAnyFlags(Domains, EChunkDomainFlags::CollisionActive);
 }
 
 bool UMobSpawnerSystem::IsValidSpawnSurface(int32 VoxelX, int32 VoxelY, int32 VoxelZ) const
@@ -529,35 +631,11 @@ bool UMobSpawnerSystem::IsValidSpawnSurface(int32 VoxelX, int32 VoxelY, int32 Vo
 
 bool UMobSpawnerSystem::HasNearbyTorch(int32 VoxelX, int32 VoxelY, int32 VoxelZ) const
 {
-	if (!WorldGenerator.IsValid())
-	{
-		return false;
-	}
-
-	const int32 R = TorchLightRadius;
-	for (int32 Dx = -R; Dx <= R; ++Dx)
-	{
-		for (int32 Dy = -R; Dy <= R; ++Dy)
-		{
-			for (int32 Dz = -R; Dz <= R; ++Dz)
-			{
-				if (Dx * Dx + Dy * Dy + Dz * Dz > R * R)
-				{
-					continue;
-				}
-
-				uint8 BlockID = 0;
-				if (WorldGenerator->GetVoxelAt(VoxelX + Dx, VoxelY + Dy, VoxelZ + Dz, BlockID))
-				{
-					if (BlockID == static_cast<uint8>(EBlockType::Torch))
-					{
-						return true;
-					}
-				}
-			}
-		}
-	}
-	return false;
+	return WorldGenerator.IsValid()
+		&& VoxelLightQuery::HasNearbyTorch(
+			WorldGenerator.Get(),
+			FIntVector(VoxelX, VoxelY, VoxelZ),
+			TorchLightRadius);
 }
 
 int32 UMobSpawnerSystem::CalculateLightLevel(const FIntVector& VoxelPos) const
@@ -567,44 +645,11 @@ int32 UMobSpawnerSystem::CalculateLightLevel(const FIntVector& VoxelPos) const
 		return 15;
 	}
 
-	int32 LightLevel = 0;
-
-	// Sky light contribution: check if exposed to sky
-	bool bExposedToSky = true;
-	for (int32 Z = VoxelPos.Z + 1; Z < WorldGenerator->ChunkHeight; ++Z)
-	{
-		uint8 BlockID = 0;
-		if (WorldGenerator->GetVoxelAt(VoxelPos.X, VoxelPos.Y, Z, BlockID))
-		{
-			if (BlockID != 0 && !FBlockHelpers::IsNonSolidBlock(BlockID))
-			{
-				bExposedToSky = false;
-				break;
-			}
-		}
-	}
-
-	if (bExposedToSky)
-	{
-		// Sky light depends on day/night
-		UDayNightCycleSystem* DayNight = WorldGenerator->FindComponentByClass<UDayNightCycleSystem>();
-		if (DayNight && DayNight->IsDay())
-		{
-			LightLevel = 15; // Full daylight
-		}
-		else
-		{
-			LightLevel = 4; // Moonlight
-		}
-	}
-
-	// Torch light contribution
-	if (HasNearbyTorch(VoxelPos.X, VoxelPos.Y, VoxelPos.Z))
-	{
-		LightLevel = FMath::Max(LightLevel, 14); // Torch = light level 14
-	}
-
-	return LightLevel;
+	return VoxelLightQuery::CalculateLightLevel(
+		WorldGenerator.Get(),
+		WorldGenerator->FindComponentByClass<UDayNightCycleSystem>(),
+		VoxelPos,
+		TorchLightRadius);
 }
 
 EMobType UMobSpawnerSystem::PickMobTypeForCategory(const FMobSpawnCategorySettings& Settings)

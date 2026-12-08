@@ -116,8 +116,20 @@ Right-clicking a block within 4 blocks ($400$ UU) initiates interactive subsyste
 
 ### 6.1 Player Health & Regeneration
 - **Max Health**: 20.0 HP.
+- **Stats model**: GAS `UCharacterAttributeSet` shared with enemies — Health, MaxHealth, Stamina,
+  MaxStamina, Armor, AttackPower, MoveSpeed (ADR-0023). Damage and healing are instant
+  `UGameplayEffect`s; cached `CurrentHealth`/`CurrentStamina` values are UI mirrors only.
+- **Stamina**: 100.0 max, restored at 10.0/s while below maximum.
+- **Armor**: 0–20 points, using the zero-toughness Minecraft mitigation formula
+  `damage × (1 − min(20, max(armor / 5, armor − damage / 2)) / 25)`.
 - **Natural Regen**: 0.25 HP/s (1 HP every 4s) when health is below maximum and alive.
-- **Death**: Player is ragdolled/frozen, death event broadcasted, and respawns on terrain surface.
+- **Melee**: left click traces up to 3 blocks, hits the first mob in the crosshair with a 0.35 s
+  cooldown, applies sword damage (3 unarmed), knocks it back, and makes it retaliate.
+- **Damage over time**: burning ticks 1 damage/s and can kill; poison ticks 1 damage/s for 4 s and
+  stops at 1 HP. Sunlight burns `bBurnsInSunlight` mobs while they are exposed; spiders poison on
+  melee hits.
+- **Death**: movement stops, `OnPlayerDied` fires, and the player respawns above the terrain at the
+  death column after 3 s with full health/stamina and no active DOTs (XP loss still applies).
 
 ### 6.2 Hostile Mob Roster
 1. **Zombie**: Melee pursuer, burns in daylight, drops Rotten Flesh / Dirt.

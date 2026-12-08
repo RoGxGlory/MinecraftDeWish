@@ -1,5 +1,7 @@
 #include "UI/GameplayPlayerController.h"
 
+#include "Engine/World.h"
+#include "PlayerVitalSystem.h"
 #include "WorldGenerator.h"
 #include "VoxelPlacementRules.h"
 #include "QuickSlotsInventorySystem.h"
@@ -20,6 +22,13 @@ void AGameplayPlayerController::BeginPlay()
 	Super::BeginPlay();
 
 	UE_LOG(LogTemp, Log, TEXT("GameplayPlayerController: BeginPlay called"));
+
+	// Widgets and local input modes only exist on a local controller. Dedicated servers and
+	// automation controllers must not create UI.
+	if (!IsLocalController())
+	{
+		return;
+	}
 
 	// Ensure input mode is GameOnly (the menu leaves it in UI-only).
 	FInputModeGameOnly InputMode;
@@ -325,4 +334,18 @@ void AGameplayPlayerController::HandlePlacePressed()
 	{
 		UE_LOG(LogTemp, Log, TEXT("PlaceBlock failed: %s"), FPlacementRules::ToString(Result));
 	}
+}
+
+bool AGameplayPlayerController::TryMeleeAttack()
+{
+	if (bInventoryOpen || bIsPaused)
+	{
+		return false;
+	}
+
+	APawn* PlayerPawn = GetPawn();
+	UPlayerVitalSystem* Vitals = PlayerPawn
+		? PlayerPawn->FindComponentByClass<UPlayerVitalSystem>()
+		: nullptr;
+	return Vitals && Vitals->TryMeleeAttack();
 }

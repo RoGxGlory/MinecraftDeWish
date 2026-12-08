@@ -102,9 +102,13 @@ Proven behavior to retain:
 - Chunk task priority follows player proximity and holder level.
 - Entity simulation occurs only in entity-ticking chunks.
 
-Current project gap:
+Current project status (v1, 2026-12-08):
 
-- `ActiveChunks` conflates loaded, visible, collision-active, and simulation-active state.
+- Implemented: `FChunkTicketManager` with explicit `Loaded`, `Visible`, `BlockTicking`,
+  `EntityTicking`, and `CollisionActive` flags; player tickets; domain queries; spawn/AI/Angel
+  gates.
+- Still missing: POI/persistence/spawn tickets wired to systems, chunk task priority, and full
+  Actor-to-record activation transitions.
 - Mobs remain Actors with timers until explicitly destroyed by the spawner.
 
 Target:
@@ -223,10 +227,12 @@ Proven behavior to retain:
 - Entity simulation is gated by chunk activation.
 - Unloaded entities persist as records rather than active runtime objects.
 
-Current project gap:
+Current project status (v1, 2026-12-08):
 
-- Active mobs are tracked only by weak Actor pointers in `UMobSpawnerSystem`.
-- No durable entity record or activation transition exists.
+- Implemented: stable mob records, `Actor <-> Record` activation/deactivation, death removal,
+  deferred activation with preserved health/type, and versioned `Entities.dat` persistence.
+- Still missing: section spatial index, AI memory/inventory/effects in records, “moved while
+  away” simulation, async record I/O, and non-mob entity records.
 
 Target:
 
@@ -249,11 +255,19 @@ Proven behavior to retain:
 - Effects have duration, amplifier, stacking/update rules, and persistence policy.
 - One authoritative damage pipeline feeds reactions, death, loot, and XP.
 
-Current project gap:
+Current project status (v1, 2026-12-08):
 
-- Player and mobs have separate health implementations.
-- Damage is mostly a float plus optional Actor.
-- Weather aggression directly rewrites movement speed.
+- Implemented: shared `UCharacterAttributeSet` for the player and every enemy; GAS-owned health,
+  stamina, armor, attack power, and move speed; instant damage/healing `UGameplayEffect`s with
+  `Data.Damage` / `Data.Healing` SetByCaller tags; periodic burning/poison; Minecraft armor
+  mitigation; player melee with sweep/LOS/tool damage/knockback; mob retaliation and mutual
+  knockback; timed player respawn. Player GAS is created by the existing `UPlayerVitalSystem`
+  without Blueprint reparenting (ADR-0023).
+- Still missing: typed damage context, generic status effects with amplifier/immunity/stacking,
+  one cross-actor death pipeline, gameplay cue paths, attribute/effect persistence, and GAS
+  prediction/PlayerState ownership for multiplayer.
+- Weather aggression now composes with the GAS `MoveSpeed` attribute instead of overwriting the
+  movement component directly.
 
 Target:
 

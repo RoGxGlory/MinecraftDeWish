@@ -60,6 +60,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MobSpawner|Settings")
 	bool bSpawningEnabled = true;
 
+	/**
+	 * Spawn single mobs at independent random positions around the player instead of clumping
+	 * 1-4 mobs around one anchor. The default is on: the world should feel populated, not dotted
+	 * with identical packs.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MobSpawner|Settings")
+	bool bSoloSpawnDistribution = true;
+
 	/** Category processed by this spawner. Additional categories can be added later. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MobSpawner|Settings")
 	EMobSpawnCategory ActiveSpawnCategory = EMobSpawnCategory::Monster;

@@ -11,6 +11,8 @@
 - **Physics:** Chaos
 - **Runtime module:** `MinecraftDeWish` (`Source/MinecraftDeWish`)
 - **Build:** Unreal Build Tool + Visual Studio solution (`MinecraftDeWish.sln`)
+- **GAS:** `GameplayAbilities` enabled; player and enemies share `UCharacterAttributeSet` and
+  instant damage/healing effects (ADR-0023)
 
 ## Unreal Engine Location (this machine — IMPORTANT, read before any engine work)
 
@@ -19,14 +21,14 @@ Always use these paths; never guess or re-scan unless they fail.
 
 - **Version:** Unreal Engine 5.8
 - **Installed build:** 5.8.2 (CL 56702186)
-- **Install root:** `F:\Developpement\UE_5.8`
-- **Binaries (Win64):** `F:\Developpement\UE_5.8\Engine\Binaries\Win64`
-- **Editor (GUI):** `F:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe`
-- **Editor (CLI/headless):** `F:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`
-- **Unreal Build Tool:** `F:\Developpement\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.exe`
-- **Build script:** `F:\Developpement\UE_5.8\Engine\Build\BatchFiles\Build.bat`
-- **Engine source:** `F:\Developpement\UE_5.8\Engine\Source`
-- **Build version file:** `F:\Developpement\UE_5.8\Engine\Build\Build.version`
+- **Install root:** `D:\Developpement\UE_5.8`
+- **Binaries (Win64):** `D:\Developpement\UE_5.8\Engine\Binaries\Win64`
+- **Editor (GUI):** `D:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe`
+- **Editor (CLI/headless):** `D:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`
+- **Unreal Build Tool:** `D:\Developpement\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.exe`
+- **Build script:** `D:\Developpement\UE_5.8\Engine\Build\BatchFiles\Build.bat`
+- **Engine source:** `D:\Developpement\UE_5.8\Engine\Source`
+- **Build version file:** `D:\Developpement\UE_5.8\Engine\Build\Build.version`
 
 ### How to (re)locate the engine if these paths ever fail
 
@@ -81,13 +83,15 @@ Always use these paths; never guess or re-scan unless they fail.
 - Direct UI references from gameplay code — use delegates/events
 - `Tick` on actors that do not need per-frame updates
 - String comparisons in hot paths — use `FName`
-- Direct attribute mutation outside GAS (once the relevant system is GAS-based)
+- Direct attribute mutation outside GAS for player/enemy stats — use the shared
+  `UCharacterAttributeSet` and damage/healing effects
 - New plugins or third-party libraries without `technical-director` approval
 
 ## Allowed Libraries / Addons
 
 - Unreal Engine built-in modules
-- Plugins already enabled in `MinecraftDeWish.uproject`: `ModelingToolsEditorMode`, `GameplayStateTree`
+- Plugins already enabled in `MinecraftDeWish.uproject`: `ModelingToolsEditorMode`,
+  `GameplayStateTree`, `GameplayAbilities`
 - New dependencies require an ADR in `Docs/architecture/` and explicit approval
 
 ## Architecture Decisions Log
@@ -95,4 +99,6 @@ Always use these paths; never guess or re-scan unless they fail.
 - ADRs live in `Docs/architecture/` (use `/architecture-decision`)
 - `ADR-0020` is the accepted deterministic multicore simulation foundation; package 1 is
   implemented in shadow mode.
+- `ADR-0023` makes GAS the shared stat and instant damage/healing authority for the player and
+  enemies; `ADR-0005`'s stats portion is amended by it.
 - Create an ADR for each new cross-system technical decision or ownership change.

@@ -8,7 +8,7 @@ public class MinecraftDeWish : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 	
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "DeveloperSettings", "InputCore", "ProceduralMeshComponent", "UMG", "Slate", "SlateCore", "AIModule", "NavigationSystem", "EnhancedInput", "CommonUI", "CommonInput", "StateTreeModule", "GameplayStateTreeModule", "CelestialVault", "DaySequence" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "DeveloperSettings", "InputCore", "ProceduralMeshComponent", "UMG", "Slate", "SlateCore", "AIModule", "NavigationSystem", "EnhancedInput", "CommonUI", "CommonInput", "StateTreeModule", "GameplayStateTreeModule", "GameplayAbilities", "GameplayTasks", "GameplayTags", "CelestialVault", "DaySequence" });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara" });
 

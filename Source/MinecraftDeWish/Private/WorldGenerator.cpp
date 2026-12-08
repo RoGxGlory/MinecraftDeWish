@@ -21,8 +21,10 @@
 #include "QuickSlotsInventorySystem.h"
 #include "UI/WorldDescriptorSubsystem.h"
 #include "UI/GameSettingsSubsystem.h"
+#include "World/EntityRecordSubsystem.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
+#include "PlayerVitalSystem.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Misc/ConfigCacheIni.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
@@ -152,6 +154,11 @@ void AWorldGenerator::BeginPlay()
 	IPlatformFile& PlatformFile = FPlatformFileManager::Get().GetPlatformFile();
 	PlatformFile.CreateDirectoryTree(*WorldSavePath);
 
+	if (UEntityRecordSubsystem* Records = GetWorld()->GetSubsystem<UEntityRecordSubsystem>())
+	{
+		Records->LoadRecords(this);
+	}
+
 	// Initial player positioning check
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (PC && PC->GetPawn())
@@ -240,6 +247,8 @@ void AWorldGenerator::Tick(float DeltaTime)
 	UpdateTargetBlockHighlight();
 	EnsureDestroySystemConfigured();
 	EnsureDropItemBound();
+	EnsureMeleeBound();
+	UpdateMeleeInputConsumption();
 
 	// Update active concurrent mining queue via modular subsystem (placeholder for future C++ queue route).
 	TArray<FIntVector> CompletedVoxels;
@@ -831,11 +840,74 @@ void AWorldGenerator::ProcessRemeshQueue()
 	LastFrameStats.ChunksRemeshed += RemeshedCount;
 }
 
+bool AWorldGenerator::IsChunkEntityTicking(const FChunkCoord& Coord) const
+{
+	return ChunkTickets.IsEntityTicking(Coord);
+}
+
+bool AWorldGenerator::IsWorldLocationEntityTicking(const FVector& WorldLocation) const
+{
+	return IsChunkEntityTicking(WorldLocationToChunkCoord(WorldLocation));
+}
+
+bool AWorldGenerator::IsWorldLocationBlockTicking(const FVector& WorldLocation) const
+{
+	return ChunkTickets.IsBlockTicking(WorldLocationToChunkCoord(WorldLocation));
+}
+
+EChunkDomainFlags AWorldGenerator::GetChunkDomains(const FChunkCoord& Coord) const
+{
+	return ChunkTickets.GetDomains(Coord);
+}
+
+int32 AWorldGenerator::GetEntityTickingChunkCount() const
+{
+	return ChunkTickets.GetChunkCountWithDomain(EChunkDomainFlags::EntityTicking);
+}
+
 void AWorldGenerator::UpdateChunkStreaming()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AWorldGenerator_UpdateChunkStreaming);
 
 	const double StreamingStartSeconds = FPlatformTime::Seconds();
+
+	// Rebuild the player's residency/simulation tickets. The visible radius is the render
+	// distance; simulation is capped by it so a simulated chunk is always streamed in.
+	ChunkTickets.ClearSource(EChunkTicketSource::Player);
+	if (bHasPlayerCoord)
+	{
+		const int32 EffectiveSimulationDistance = FMath::Max(1, FMath::Min(SimulationDistance, RenderDistance));
+		const int32 EffectiveCollisionDistance = FMath::Clamp(
+			FMath::Max(CollisionActiveDistance, EffectiveSimulationDistance),
+			1,
+			RenderDistance);
+
+		FChunkTicket Loaded;
+		Loaded.Source = EChunkTicketSource::Player;
+		Loaded.OwnerId = 0;
+		Loaded.Center = CurrentPlayerChunkCoord;
+		Loaded.RadiusChunks = RenderDistance + 1;
+		Loaded.Domains = EChunkDomainFlags::Loaded;
+		ChunkTickets.SetTicket(Loaded);
+
+		FChunkTicket Visible = Loaded;
+		Visible.OwnerId = 1;
+		Visible.RadiusChunks = RenderDistance;
+		Visible.Domains = EChunkDomainFlags::Visible;
+		ChunkTickets.SetTicket(Visible);
+
+		FChunkTicket Simulation = Loaded;
+		Simulation.OwnerId = 2;
+		Simulation.RadiusChunks = EffectiveSimulationDistance;
+		Simulation.Domains = EChunkDomainFlags::BlockTicking | EChunkDomainFlags::EntityTicking;
+		ChunkTickets.SetTicket(Simulation);
+
+		FChunkTicket Collision = Loaded;
+		Collision.OwnerId = 3;
+		Collision.RadiusChunks = EffectiveCollisionDistance;
+		Collision.Domains = EChunkDomainFlags::CollisionActive;
+		ChunkTickets.SetTicket(Collision);
+	}
 
 	const int32 Radius = RenderDistance;
 	const int32 RadiusSq = Radius * Radius;
@@ -2536,6 +2608,11 @@ void AWorldGenerator::SaveWorld()
 			SaveChunkDelta(Pair.Value);
 		}
 	}
+
+	if (UEntityRecordSubsystem* Records = GetWorld()->GetSubsystem<UEntityRecordSubsystem>())
+	{
+		Records->SaveRecords(this);
+	}
 }
 
 void AWorldGenerator::EnsureDestroySystemConfigured()
@@ -2624,6 +2701,89 @@ void AWorldGenerator::HandleDropItemAction()
 	if (PlayerActor)
 	{
 		UQuickSlotsInventorySystem::DropItemFromInventory(PlayerActor);
+	}
+}
+
+void AWorldGenerator::EnsureMeleeBound()
+{
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->InputComponent)
+	{
+		return;
+	}
+
+	if (bMeleeBound
+		&& MeleeController.Get() == PC
+		&& MeleeInputComponent.IsValid()
+		&& MeleeInputComponent.Get() == PC->InputComponent)
+	{
+		return;
+	}
+
+	// Bind on the controller, not the pawn: the controller's input component has
+	// higher priority and can consume IA_Break so the Blueprint destroy system does
+	// not mine the block behind a mob.
+	UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PC->InputComponent);
+	if (!EIC)
+	{
+		return;
+	}
+
+	UInputAction* BreakAction = LoadObject<UInputAction>(
+		nullptr, TEXT("/Game/Input/Actions/IA_Break.IA_Break"));
+	if (!BreakAction)
+	{
+		return;
+	}
+
+	MeleeBreakAction = BreakAction;
+	MeleeController = PC;
+	MeleeInputComponent = EIC;
+	EIC->BindAction(BreakAction, ETriggerEvent::Started, this, &AWorldGenerator::HandleMeleeAction);
+	// The Blueprint destroy graph listens to Started *and* Ongoing; consume both so a held
+	// click on a mob cannot start mining.
+	EIC->BindAction(BreakAction, ETriggerEvent::Triggered, this, &AWorldGenerator::HandleMeleeAction);
+	bMeleeBound = true;
+
+	UE_LOG(LogTemp, Log, TEXT("WorldGenerator: bound IA_Break Started+Triggered to player melee (controller priority)"));
+}
+
+void AWorldGenerator::UpdateMeleeInputConsumption()
+{
+	if (!bMeleeBound || !MeleeInputComponent.IsValid() || !MeleeBreakAction)
+	{
+		return;
+	}
+
+	APlayerController* PC = MeleeController.Get();
+	APawn* PlayerPawn = PC ? PC->GetPawn() : nullptr;
+	const bool bConsume = PlayerPawn
+		&& !PC->bShowMouseCursor
+		&& UPlayerVitalSystem::FindMeleeTarget(PC, PlayerPawn, 300.0f) != nullptr;
+
+	for (const TUniquePtr<FEnhancedInputActionEventBinding>& Binding
+		: MeleeInputComponent->GetActionEventBindings())
+	{
+		if (Binding.IsValid() && Binding->GetAction() == MeleeBreakAction.Get())
+		{
+			Binding->SetShouldConsume(bConsume);
+		}
+	}
+}
+
+void AWorldGenerator::HandleMeleeAction()
+{
+	APlayerController* PC = MeleeController.Get();
+	if (!PC)
+	{
+		PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	}
+	APawn* PlayerPawn = PC ? PC->GetPawn() : nullptr;
+	if (UPlayerVitalSystem* Vitals = PlayerPawn
+		? PlayerPawn->FindComponentByClass<UPlayerVitalSystem>()
+		: nullptr)
+	{
+		Vitals->TryMeleeAttack();
 	}
 }
 

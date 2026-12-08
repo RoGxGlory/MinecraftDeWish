@@ -16,7 +16,7 @@
 #include "ToolTypes.h"
 #include "ToolData.h"
 
-
+DEFINE_LOG_CATEGORY_STATIC(LogPlayerViewModel, Log, All);
 
 APlayerViewModel::APlayerViewModel()
 {
@@ -180,6 +180,16 @@ void APlayerViewModel::PlaySwingMontage(EToolType ToolType, float PlayRate)
 	}
 }
 
+void APlayerViewModel::PlayActiveSwingMontage()
+{
+	EToolType ActiveType = EToolType::None;
+	if (BaublesSystem)
+	{
+		ActiveType = BaublesSystem->GetActiveTool().ToolType;
+	}
+	PlaySwingMontage(ActiveType);
+}
+
 void APlayerViewModel::StopSwingMontage(float BlendOut)
 {
 	if (!ArmsMeshComponent)
@@ -272,7 +282,7 @@ void APlayerViewModel::HandlePlayCue_Implementation(FName CueName)
 		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Sound, Location);
 	}
 
-	UE_LOG(LogMinecraftDeWish, Log, TEXT("PlayerViewModel: PlayCue '%s'"), *CueName.ToString());
+	UE_LOG(LogPlayerViewModel, Log, TEXT("PlayerViewModel: PlayCue '%s'"), *CueName.ToString());
 }
 
 void APlayerViewModel::HandleActionComplete_Implementation()

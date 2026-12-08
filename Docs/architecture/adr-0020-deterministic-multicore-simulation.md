@@ -298,6 +298,12 @@ Package 1 is implemented in shadow mode plus an opt-in cadence migration:
 - Day/night and player vitals can run from Game Thread cadence receivers behind
   `mdw.Sim.MigrateAll`, `mdw.Sim.MigrateDayNight`, and `mdw.Sim.MigrateVitals`.
   Missing receivers or a disabled scheduler automatically restore legacy execution.
+- Chunk domain v1: `FChunkTicketManager` derives `Loaded`, `Visible`, `BlockTicking`,
+  `EntityTicking`, and `CollisionActive` from tickets. Player render/simulation/collision radii
+  are wired; spawning, generic mob updates, and Angels require `EntityTicking`.
+- Entity records v1: `UEntityRecordSubsystem` owns stable mob ids, Actor-to-record
+  deactivation/reactivation at the `EntityTicking` boundary, and versioned `Entities.dat`
+  persistence. See ADR-0022.
 - Migrated comparison: 1191/1191 day/night and 476/476 vitals dispatches, zero legacy
   executions, frame p95 7.802 ms versus 7.837 ms legacy on the same build.
 

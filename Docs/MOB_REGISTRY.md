@@ -2,6 +2,8 @@
 
 This document defines hostile creature statistics, artificial intelligence state machines, special traits, loot tables, and Patrix PBR entity textures.
 
+All hostile stats are seeded into the shared GAS `UCharacterAttributeSet` (ADR-0023). Health, armor, attack power, stamina, and movement speed are runtime GAS attributes; the values below are the `FMobDefinition` defaults. Damage and healing are instant `UGameplayEffect`s, and armor uses the zero-toughness Minecraft mitigation formula. Non-lethal hits apply knockback and record the attacker as the mob's target, so mobs retaliate.
+
 ---
 
 ## Item drops are block proxies
@@ -29,8 +31,8 @@ All four hostile types are `EMobSpawnCategory::Monster`. Default category rules 
 | Global cap | 20 |
 | Category cap | 20 |
 | Local cap | 12 within 64 blocks |
-| Attempts per 2 s cycle | 4, scaled by weather |
-| Group size | 1–4 |
+| Attempts per 2 s cycle | 6 |
+| Group size | 1 (solo distribution) |
 | Light band | 0–6 |
 | Weights | Zombie 40, Skeleton 25, Spider 20, Creeper 15 |
 
@@ -44,6 +46,7 @@ index. Angels and POI-specific populations are not part of this table.
 ### 1. Zombie (`EMobType::Zombie`)
 The classic undead melee aggressor.
 - **Health**: 20.0 HP (10 hearts)
+- **Armor**: 2.0 points (GAS)
 - **Attack Damage**: 3.0 HP (1.5 hearts)
 - **Movement Speed**: 230.0 cm/s
 - **Detection Range**: 16.0 meters (1600 cm)
@@ -54,7 +57,7 @@ The classic undead melee aggressor.
   - Normal Map: `/Game/Patrix_Texture_Pack/textures/entity/zombie/zombie_n.zombie_n`
   - Specular Map: `/Game/Patrix_Texture_Pack/textures/entity/zombie/zombie_s.zombie_s`
 - **Special Behaviors**:
-  - `bBurnsInSunlight = true`: Ignites and loses 1 HP/s when under open sky during daytime.
+  - `bBurnsInSunlight = true`: under open sky during daytime, a GAS burning DOT deals 1 HP/s; the effect is removed in shade, rain, or at night.
 - **Loot Table** (block proxies — see the note above):
   - `BlockID 1` (Dirt) stands in for Rotten Flesh: 1–2 items (100% chance)
   - `BlockID 7` (Iron Ore): 1 item (5% rare chance)
@@ -65,6 +68,7 @@ The classic undead melee aggressor.
 ### 2. Skeleton (`EMobType::Skeleton`)
 Ranged undead marksman.
 - **Health**: 20.0 HP (10 hearts)
+- **Armor**: 0.0 points (GAS)
 - **Attack Damage**: 4.0 HP (2.0 hearts)
 - **Movement Speed**: 250.0 cm/s
 - **Detection Range**: 40.0 meters (4000 cm)
@@ -85,6 +89,7 @@ Ranged undead marksman.
 ### 3. Spider (`EMobType::Spider`)
 Agile, low-profile arachnid with wall climbing capabilities.
 - **Health**: 16.0 HP (8 hearts)
+- **Armor**: 0.0 points (GAS)
 - **Attack Damage**: 2.0 HP (1.0 heart)
 - **Movement Speed**: 300.0 cm/s (Fast)
 - **Detection Range**: 16.0 meters (1600 cm)
@@ -98,6 +103,7 @@ Agile, low-profile arachnid with wall climbing capabilities.
 - **Special Behaviors**:
   - `bCanClimbWalls = true`: When forward motion is blocked by a voxel wall, immediately adds vertical climbing velocity ($0.7 \times \text{MoveSpeed} = 210$ cm/s) to scale over blocks and pursue the player.
   - `bBurnsInSunlight = false`: Does not burn during daytime.
+  - **Poison bite**: melee hits apply a 4 s GAS poison (1 damage/s) that cannot reduce the player below 1 HP.
 - **Loot Table** (block proxies — see the note above):
   - `BlockID 17` (Leaves) stands in for String / Web: 1–2 items (100% chance)
   - Spider Eye: intended, but no block or item ID exists yet
@@ -105,9 +111,29 @@ Agile, low-profile arachnid with wall climbing capabilities.
 
 ---
 
-### 4. Creeper (`EMobType::Creeper`)
+### 4. Weeping Angel (`EMobType::WeepingAngel`)
+
+The primary predator. Its rules live in `UWeepingAngelComponent`, attached to
+`BP_WeepingAngel`; it does not use the generic mob goal scheduler.
+
+- **Health**: invulnerable until the Source dies (`bInvulnerable`); no loot, no XP.
+- **Armor**: 20.0 points (GAS; invulnerability still takes precedence).
+- **Movement**: `CanMove = IsDark AND NOT IsObserved`. The GDD's `OR IsNight` formula is
+  superseded by its prose and acceptance criteria: a lit room at night still freezes the Angel.
+- **Observation**: player FOV 110° total, 25-block range, head/torso line of sight, 0.15 s latch.
+- **Contact**: instant kill at 1.5 blocks.
+- **Breach**: one adjacent non-bedrock block per 5 s while blocked and unobserved.
+- **Hearing**: `OnNoiseEmitted`, `EffectiveNoiseRadius = Loudness - 4 × solid blocks`.
+- **Poses**: static pose meshes swap between Idle / Stalk / Attack.
+- **Asset**: `Content/Blueprints/Mobs/BP_WeepingAngel.uasset`.
+- **Camera observation**: `SetExternallyObserved` is the future powered-camera/operator hook.
+
+---
+
+### 5. Creeper (`EMobType::Creeper`)
 Silent ambush stalker that self-detonates near players.
 - **Health**: 20.0 HP (10 hearts)
+- **Armor**: 0.0 points (GAS)
 - **Attack Damage**: Up to 43.0 HP (lethal at ground zero)
 - **Movement Speed**: 220.0 cm/s
 - **Detection Range**: 16.0 meters (1600 cm)

@@ -32,6 +32,8 @@ already enabled.
    C++. Derived ABPs only where a mob genuinely differs (Spider).
 6. **Shared vitals component** (`UVitalsComponent`) for player and mobs, so
    there is one damage path instead of two.
+   **Amended 2026-12-08:** implemented as the shared GAS `UCharacterAttributeSet` plus
+   `UPlayerVitalSystem`/`AMobCharacter` ASCs (ADR-0023), not a `UVitalsComponent`.
 7. **Animation budgeting:** `UAnimBudgetAllocatorComponent` + significance
    manager from the start, so 20+ mobs stay inside frame budget.
 

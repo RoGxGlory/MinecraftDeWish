@@ -27,6 +27,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Placement")
 	bool bCppOwnsPlacement = false;
 
+	/** Trace the view and damage the first mob in reach. Returns true when a mob was hit. */
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	bool TryMeleeAttack();
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;

@@ -82,6 +82,13 @@ Defaults (set in Class Defaults):
 Expose tunables via `EditAnywhere` (already C++): Health etc. are set by
 `InitializeMob` from `FMobDefinition`.
 
+## 3.1 Mesh facing (implemented 2026-12-08)
+
+The Blender mob exports face **+Y** while Unreal characters move along **+X**. `AMobCharacter`
+applies `MeshYawOffsetDegrees` (default `-90`) to the inherited skeletal mesh in its constructor,
+`BeginPlay`, and `InitializeMob`. `BP_Mob_Base` and all four children therefore inherit a correct
+facing without per-asset rotation hacks.
+
 ## 4. BP_Mob_Zombie and BP_Mob_Skeleton
 
 Create `Content/Blueprints/Mobs/BP_Mob_Zombie` (parent: `BP_Mob_Base`):
@@ -94,6 +101,23 @@ Create `Content/Blueprints/Mobs/BP_Mob_Skeleton` (parent: `BP_Mob_Base`):
 
 Spider and Creeper get their own skeletons/ABPs later (separate skeleton per
 ADR-0010).
+
+## 4.1 BP_WeepingAngel (implemented 2026-12-08)
+
+`Content/Blueprints/Mobs/BP_WeepingAngel` is a direct child of `AMobCharacter` (not
+`BP_Mob_Base`, because it uses pose-swapped static meshes rather than the shared skeleton).
+
+- `AngelPoseMesh`: `StaticMeshComponent`, `SM_WeepingAngel_Point`, relative location
+  `(0, 0, -95)`, relative yaw `-90`, collision disabled.
+- `AngelBehavior`: `UWeepingAngelComponent`, owning observation, light gate, contact kill,
+  breach, hearing, and pose swapping.
+- Class defaults: `MobType = WeepingAngel`, `AIControllerClass = None`,
+  `AutoPossessAI = Disabled`, `CharMoveComp.bRunPhysicsWithNoController = True`,
+  `CharMoveComp.bOrientRotationToMovement = False`.
+- `FMobDefinition::GetDefaultDefinition(WeepingAngel)` supplies invulnerability, custom
+  behavior, no sunlight burn, no loot/XP, and the Angel movement profile.
+- Manual placement is supported: `AMobCharacter::BeginPlay` resolves the world generator and
+  initializes placed mobs that did not come from `UMobSpawnerSystem`.
 
 ## 5. StateTree assets
 

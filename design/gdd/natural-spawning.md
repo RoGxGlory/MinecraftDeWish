@@ -34,11 +34,11 @@ without obvious spawn bursts, conga lines, or mobs appearing inside walls.
 - Cadence: every `SpawnInterval` seconds (default 2 s).
 - Attempts per cycle: `round(Category.SpawnAttemptsPerCycle × WeatherSpawnMultiplier)`, clamped
   to `[0, 32]`.
-- Each attempt first validates an anchor column in the distance band, then selects one mob type
-  for the whole group.
-- Group size is uniform in `[GroupSizeMin, GroupSizeMax]`, default `[1, 4]`.
-- Extra group members use a jittered column within 4 blocks of the anchor and must pass the same
-  placement rules.
+- Each attempt validates an independent column in the distance band and selects one mob type.
+- `bSoloSpawnDistribution` (default on) forces group size `[1, 1]` and a fresh random
+  angle/distance for each spawn, so mobs appear solo all around the player instead of in packs.
+- If groups are explicitly re-enabled, extra members use independent validated columns when solo
+  distribution is on, or a jittered column within 4 blocks of the anchor when it is off.
 - If a member position fails, that member is skipped; the rest of the group continues.
 
 ### Deterministic random stream
@@ -57,7 +57,12 @@ A candidate column is accepted only when:
 3. two air blocks exist above the floor;
 4. calculated light is within `[Category.MinLightLevel, Category.MaxLightLevel]` (default 0–6);
 5. horizontal distance from the player is within `[MinSpawnDistance, MaxSpawnDistance]`;
-6. the local cap still has room.
+6. the local cap still has room;
+7. the scanned height is within 24 blocks of the generated terrain height (rejects columns that
+   scan down to bedrock);
+8. a real `ECC_WorldStatic` floor trace exists at the surface (rejects chunks whose procedural
+   collision is not built yet);
+9. the chunk has both `EntityTicking` and `CollisionActive` domains.
 
 Non-spawnable floors: air, leaves, torch, glass, fence, fence door, door, bedrock, water.
 
@@ -78,7 +83,7 @@ Non-spawnable floors: air, leaves, torch, glass, fence, fence door, door, bedroc
 ```text
 Attempts = clamp(round(SpawnAttemptsPerCycle * WeatherSpawnMultiplier), 0, 32)
 
-GroupSize = RandUniform(GroupSizeMin, GroupSizeMax)
+GroupSize = RandUniform(GroupSizeMin, GroupSizeMax)  // default [1, 1]
 
 Seed = Hash(WorldSeed, SimulationTick, CycleIndex, PlayerIndex)
 
@@ -103,8 +108,11 @@ a torch within `TorchLightRadius`.
 - **Cap reached inside a group:** the remaining group members are skipped.
 - **Player dead/unpossessed:** no player pawn means no spawn cycle.
 - **Local cap already full but global room:** no spawn near that player.
-- **Candidate inside a cave:** accepted only if the scanned floor has two air blocks and light
-  is in range; a solid ceiling is not treated as a floor.
+- **Candidate inside a cave:** rejected by the ±24-block predicted-height check; the generic
+  spawner targets the generated surface, not cave floors.
+- **Collision not ready:** rejected; the spawner waits for a real `ECC_WorldStatic` hit.
+- **Mob falls below the surface:** removed when it is more than 20 blocks below the predicted
+  terrain height.
 
 ## Dependencies
 
@@ -127,8 +135,8 @@ a torch within `TorchLightRadius`.
 | `Category.MaxMobs` | 20 | Monster category cap |
 | `Category.LocalCap` | 12 | Per-player local cap |
 | `Category.LocalCapRadiusBlocks` | 64 | Local cap area |
-| `Category.SpawnAttemptsPerCycle` | 4 | Before weather multiplier |
-| `Category.GroupSizeMin/Max` | 1 / 4 | Group size |
+| `Category.SpawnAttemptsPerCycle` | 6 | Before weather multiplier |
+| `Category.GroupSizeMin/Max` | 1 / 1 | Solo distribution |
 | `Category.Min/MaxLightLevel` | 0 / 6 | Darkness band |
 | `TypeWeights` | 40/25/20/15 | Zombie/Skeleton/Spider/Creeper |
 
@@ -153,3 +161,5 @@ a torch within `TorchLightRadius`.
 7. Despawn removes mobs beyond the hard distance before cap evaluation.
 8. `MinecraftDeWish.Mob.SpawnConditions` covers defaults, floor classification, caps, weighted
    selection, group bounds, and seed determinism.
+9. With `bSoloSpawnDistribution` on, each spawn is a single mob at its own angle/distance; no two
+   spawns share an anchor.

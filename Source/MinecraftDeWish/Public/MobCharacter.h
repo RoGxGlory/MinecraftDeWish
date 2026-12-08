@@ -3,12 +3,17 @@
 #include "CoreMinimal.h"
 #include "AI/MobGoalScheduler.h"
 #include "AI/MobMemoryBank.h"
+#include "AbilitySystemInterface.h"
+#include "ActiveGameplayEffectHandle.h"
 #include "GameFramework/Character.h"
 #include "MobTypes.h"
 #include "MobCharacter.generated.h"
 
 class AWorldGenerator;
+class UAbilitySystemComponent;
+class UCharacterAttributeSet;
 class UDayNightCycleSystem;
+struct FOnAttributeChangeData;
 
 /** Delegate fired when this mob dies */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnMobDied, AMobCharacter*, Mob, AActor*, Killer);
@@ -21,12 +26,18 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnMobDied, AMobCharacter*, Mob, AA
  * and spider wall climbing.
  */
 UCLASS(BlueprintType, Blueprintable)
-class MINECRAFTDEWISH_API AMobCharacter : public ACharacter
+class MINECRAFTDEWISH_API AMobCharacter : public ACharacter, public IAbilitySystemInterface
 {
 	GENERATED_BODY()
 
 public:
 	AMobCharacter();
+
+	/** GAS access for abilities, effects, and UI. */
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+
+	UFUNCTION(BlueprintPure, Category = "Mob|GAS")
+	UCharacterAttributeSet* GetCharacterAttributeSet() const { return AttributeSet; }
 
 	// ==================== MOB IDENTITY ====================
 
@@ -35,6 +46,27 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob")
 	FMobDefinition MobDefinition;
+
+	/**
+	 * Yaw applied to the inherited mesh so its authored forward axis matches the actor's +X.
+	 * The current Blender mob exports face +Y, hence the -90 default.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Visual")
+	float MeshYawOffsetDegrees = -90.0f;
+
+	/** Clear the invulnerable flag (used when the Source boss dies). */
+	UFUNCTION(BlueprintCallable, Category = "Mob|Health")
+	void SetInvulnerable(bool bNewInvulnerable);
+
+	/** Stable persistent record id. Assigned by UEntityRecordSubsystem. */
+	uint64 EntityId = 0;
+
+	/** True when a deferred activation already assigned the id before BeginPlay. */
+	bool bEntityIdAssigned = false;
+
+	/** Set the authoritative health through GAS, with a non-GAS fallback for transient tests. */
+	UFUNCTION(BlueprintCallable, Category = "Mob|Health")
+	void SetHealthValue(float NewHealth);
 
 	/** Returns the Patrix PBR texture paths (BaseColor, Normal, Specular) for this mob type */
 	UFUNCTION(BlueprintPure, Category = "Mob|Visual")
@@ -86,6 +118,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob|Health")
 	bool bIsAlive = true;
 
+	/** Last knockback impulse applied by a hit; useful for debugging and tests. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob|Combat")
+	FVector LastKnockbackVelocity = FVector::ZeroVector;
+
 	// ==================== AI STATE ====================
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob|AI")
@@ -115,6 +151,14 @@ public:
 	UPROPERTY()
 	TWeakObjectPtr<AWorldGenerator> WorldGenerator;
 
+	// ==================== GAS ====================
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob|GAS")
+	TObjectPtr<UAbilitySystemComponent> AbilitySystemComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob|GAS")
+	TObjectPtr<UCharacterAttributeSet> AttributeSet;
+
 	// ==================== EVENTS ====================
 
 	UPROPERTY(BlueprintAssignable, Category = "Mob|Events")
@@ -126,9 +170,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Mob")
 	void InitializeMob(EMobType InType, AWorldGenerator* InWorldGen);
 
-	/** Apply damage to this mob */
+	/** Apply damage to this mob. Environmental sources can bypass armor. */
 	UFUNCTION(BlueprintCallable, Category = "Mob|Health")
-	float ApplyMobDamage(float DamageAmount, AActor* DamageSource = nullptr);
+	float ApplyMobDamage(float DamageAmount, AActor* DamageSource = nullptr, bool bIgnoreArmor = false);
+
+	/** Apply or refresh a burning DOT through GAS. */
+	UFUNCTION(BlueprintCallable, Category = "Mob|Health")
+	bool ApplyBurning(float DurationSeconds = 4.0f, float DamagePerTick = 1.0f);
+
+	/** Apply or refresh a poison DOT through GAS. Poison cannot kill. */
+	UFUNCTION(BlueprintCallable, Category = "Mob|Health")
+	bool ApplyPoison(float DurationSeconds = 6.0f, float DamagePerTick = 1.0f);
 
 	/** Check if mob is exposed to sky (no block above) */
 	UFUNCTION(BlueprintPure, Category = "Mob")
@@ -159,9 +211,45 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaTime) override;
 
 private:
+	/** Apply MeshYawOffsetDegrees to the inherited skeletal mesh. */
+	void ApplyMeshYawOffset();
+
+	/** Align the mesh feet with the bottom of the collision capsule. */
+	void ApplyMeshGroundOffset();
+
+	/** Initialize the ASC, add the attribute set, and bind health changes. */
+	void InitializeAbilitySystem();
+
+	/** Apply the current FMobDefinition to the attribute set. */
+	void InitializeGASAttributes();
+
+	/** Update CurrentHealth and death state from the GAS health attribute. */
+	void OnHealthAttributeChanged(const FOnAttributeChangeData& Data);
+
+	/** Apply GAS move speed to the character movement component. */
+	void OnMoveSpeedAttributeChanged(const FOnAttributeChangeData& Data);
+
+	/** Compose the GAS base speed with the weather aggression multiplier. */
+	void ApplyEffectiveMoveSpeed();
+
+	/** True when the mob should currently burn in sunlight. */
+	bool IsSunlightBurning() const;
+
+	/** Apply or remove the sunlight burning DOT. */
+	void UpdateSunlightBurnState();
+
+	/** Active sunlight burning handle, removed when the mob leaves sunlight. */
+	FActiveGameplayEffectHandle SunBurnHandle;
+
+	/** Instigator captured while an instant effect resolves, so death keeps kill attribution. */
+	TWeakObjectPtr<AActor> PendingDamageInstigator;
+
+	bool bAbilitySystemInitialized = false;
+
 	/** Handle sunlight burning (legacy per-frame; retained for compatibility) */
 	void ProcessSunlightBurning(float DeltaTime);
 

@@ -2,6 +2,7 @@
 
 #include "PlayerVitalSystem.h"
 #include "Components/SphereComponent.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 
 AMobProjectile::AMobProjectile()
@@ -47,6 +48,18 @@ void AMobProjectile::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPr
 		if (UPlayerVitalSystem* Vitals = OtherActor->FindComponentByClass<UPlayerVitalSystem>())
 		{
 			Vitals->ApplyDamage(Damage, GetInstigator());
+
+			if (Vitals->bIsAlive)
+			{
+				if (ACharacter* Character = Cast<ACharacter>(OtherActor))
+				{
+					const FVector KnockDir = ProjectileMovement
+						? ProjectileMovement->Velocity.GetSafeNormal2D()
+						: GetActorForwardVector();
+					Character->LaunchCharacter(
+						KnockDir * 200.0f + FVector(0.0f, 0.0f, 140.0f), false, false);
+				}
+			}
 		}
 	}
 

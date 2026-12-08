@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 **Date:** 2026-11-10
+**Amended:** 2026-12-08 — the stats/health portion is superseded by ADR-0023 (GAS attributes,
+damage and healing effects). The custom action-layer and tool-data decisions below still apply.
 **Deciders:** Technical Director, with Game Designer
 **References:** Docs/SYSTEMS_REFERENCE.md (§6 Baubles, §8 PlayerVitalSystem), .opencode/rules/ue-cpp.md
 

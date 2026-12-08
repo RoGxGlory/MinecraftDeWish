@@ -28,6 +28,7 @@ bool FMobSpawnConditionsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("default max spawn distance is 128 blocks"), Spawner->MaxSpawnDistance, 12800.0f);
 	TestEqual(TEXT("default spawn interval is 2 seconds"), Spawner->SpawnInterval, 2.0f);
 	TestTrue(TEXT("spawning enabled by default"), Spawner->bSpawningEnabled);
+	TestTrue(TEXT("solo spawn distribution enabled by default"), Spawner->bSoloSpawnDistribution);
 
 	// Without a world generator, spawn surfaces are invalid and no torch is found.
 	TestFalse(TEXT("no valid spawn surface without world"), Spawner->IsValidSpawnSurface(0, 0, 0));
@@ -45,9 +46,9 @@ bool FMobSpawnConditionsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("default category is Monster"), Monster.Category, EMobSpawnCategory::Monster);
 		TestEqual(TEXT("monster category cap is 20"), Monster.MaxMobs, 20);
 		TestEqual(TEXT("local monster cap is 12"), Monster.LocalCap, 12);
-		TestEqual(TEXT("spawn attempts per cycle is 4"), Monster.SpawnAttemptsPerCycle, 4);
+		TestEqual(TEXT("spawn attempts per cycle is 6"), Monster.SpawnAttemptsPerCycle, 6);
 		TestEqual(TEXT("group size minimum is 1"), Monster.GroupSizeMin, 1);
-		TestEqual(TEXT("group size maximum is 4"), Monster.GroupSizeMax, 4);
+		TestEqual(TEXT("group size maximum is 1"), Monster.GroupSizeMax, 1);
 		TestEqual(TEXT("default monster weight entries"), Monster.TypeWeights.Num(), 4);
 
 		float TotalWeight = 0.0f;

@@ -1,0 +1,21 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0.0",
+	"FriendlyName": "Quick FPS Control",
+	"Description": "Adds a Max FPS selector and a stat fps toggle directly to the Level Editor toolbar.",
+	"Category": "Editor",
+	"CreatedBy": "MinecraftDeWish",
+	"CanContainContent": false,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"EnabledByDefault": true,
+	"Modules": [
+		{
+			"Name": "QuickFPSControl",
+			"Type": "Editor",
+			"LoadingPhase": "PostEngineInit"
+		}
+	]
+}

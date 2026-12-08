@@ -77,6 +77,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ViewModel")
 	void PlaySwingMontage(EToolType ToolType, float PlayRate = 1.0f);
 
+	/** Play the swing montage of the currently equipped tool. */
+	UFUNCTION(BlueprintCallable, Category = "ViewModel")
+	void PlayActiveSwingMontage();
+
 	UFUNCTION(BlueprintCallable, Category = "ViewModel")
 	void StopSwingMontage(float BlendOut = 0.2f);
 

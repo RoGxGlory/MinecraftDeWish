@@ -1,0 +1,443 @@
+#include "World/EntityRecordSubsystem.h"
+
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
+#include "HAL/PlatformFileManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "MobCharacter.h"
+#include "MobSpawnerSystem.h"
+#include "Serialization/BufferArchive.h"
+#include "Serialization/MemoryReader.h"
+#include "TimerManager.h"
+#include "WorldGenerator.h"
+
+namespace
+{
+	constexpr uint32 EntityRecordMagic = 0x454E5459; // 'ENTY'
+	constexpr int32 EntityRecordVersion = 1;
+	constexpr int32 MaxEntityRecords = 1000000;
+	constexpr int32 MaxActivationsPerPass = 8;
+	constexpr float ActivationIntervalSeconds = 0.5f;
+}
+
+void UEntityRecordSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+}
+
+void UEntityRecordSubsystem::Deinitialize()
+{
+	StopActivationTimer();
+	ClearAll();
+	Super::Deinitialize();
+}
+
+void UEntityRecordSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	StartActivationTimer();
+}
+
+FEntityRecord UEntityRecordSubsystem::RegisterActor(AMobCharacter* Mob)
+{
+	if (!Mob)
+	{
+		return FEntityRecord();
+	}
+
+	if (Mob->EntityId == 0)
+	{
+		Mob->EntityId = NextEntityId++;
+		Mob->bEntityIdAssigned = true;
+	}
+
+	FEntityRecord& Record = Records.FindOrAdd(Mob->EntityId);
+	Record.EntityId = Mob->EntityId;
+	Record.MobType = Mob->MobType;
+	Record.Location = Mob->GetActorLocation();
+	Record.Yaw = Mob->GetActorRotation().Yaw;
+	Record.Health = Mob->CurrentHealth;
+	Record.bAlive = Mob->bIsAlive;
+	ActiveActors.Add(Mob->EntityId, Mob);
+	return Record;
+}
+
+void UEntityRecordSubsystem::RegisterActiveActor(AMobCharacter* Mob)
+{
+	if (!Mob)
+	{
+		return;
+	}
+
+	if (Mob->EntityId == 0)
+	{
+		RegisterActor(Mob);
+		return;
+	}
+
+	FEntityRecord& Record = Records.FindOrAdd(Mob->EntityId);
+	Record.EntityId = Mob->EntityId;
+	Record.MobType = Mob->MobType;
+	Record.Location = Mob->GetActorLocation();
+	Record.Yaw = Mob->GetActorRotation().Yaw;
+	Record.Health = Mob->CurrentHealth;
+	Record.bAlive = Mob->bIsAlive;
+	ActiveActors.Add(Mob->EntityId, Mob);
+}
+
+void UEntityRecordSubsystem::UnregisterActiveActor(AMobCharacter* Mob)
+{
+	if (Mob && Mob->EntityId != 0)
+	{
+		ActiveActors.Remove(Mob->EntityId);
+	}
+}
+
+void UEntityRecordSubsystem::RemoveRecord(const uint64 EntityId)
+{
+	if (EntityId == 0)
+	{
+		return;
+	}
+	ActiveActors.Remove(EntityId);
+	Records.Remove(EntityId);
+}
+
+void UEntityRecordSubsystem::UpdateRecordFromActor(AMobCharacter* Mob)
+{
+	if (!Mob || Mob->EntityId == 0)
+	{
+		return;
+	}
+
+	FEntityRecord* Record = Records.Find(Mob->EntityId);
+	if (!Record)
+	{
+		return;
+	}
+
+	Record->MobType = Mob->MobType;
+	Record->Location = Mob->GetActorLocation();
+	Record->Yaw = Mob->GetActorRotation().Yaw;
+	Record->Health = Mob->CurrentHealth;
+	Record->bAlive = Mob->bIsAlive;
+}
+
+void UEntityRecordSubsystem::DeactivateActor(AMobCharacter* Mob)
+{
+	if (!Mob)
+	{
+		return;
+	}
+
+	UpdateRecordFromActor(Mob);
+	ActiveActors.Remove(Mob->EntityId);
+	Mob->Destroy();
+}
+
+AMobCharacter* UEntityRecordSubsystem::ActivateRecord(
+	const FEntityRecord& Record,
+	AWorldGenerator* WorldGenerator)
+{
+	const FEntityRecord SavedRecord = Record;
+	if (!WorldGenerator || !SavedRecord.bAlive || SavedRecord.EntityId == 0)
+	{
+		return nullptr;
+	}
+
+	auto* Spawner = WorldGenerator->FindComponentByClass<UMobSpawnerSystem>();
+	TSubclassOf<AMobCharacter> MobClass = nullptr;
+	if (Spawner)
+	{
+		if (const TSubclassOf<AMobCharacter>* Found = Spawner->MobClasses.Find(SavedRecord.MobType))
+		{
+			MobClass = *Found;
+		}
+	}
+	if (!MobClass)
+	{
+		MobClass = AMobCharacter::StaticClass();
+	}
+
+	UWorld* World = WorldGenerator->GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+
+	const FTransform SpawnTransform(FRotator(0.0f, SavedRecord.Yaw, 0.0f), SavedRecord.Location);
+	AMobCharacter* Mob = World->SpawnActorDeferred<AMobCharacter>(
+		MobClass,
+		SpawnTransform,
+		nullptr,
+		nullptr,
+		ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	if (!Mob)
+	{
+		return nullptr;
+	}
+
+	// Preserve the record across BeginPlay: registration runs during FinishSpawning and would
+	// otherwise overwrite the saved type/health with the Blueprint defaults.
+	Mob->EntityId = SavedRecord.EntityId;
+	Mob->bEntityIdAssigned = true;
+	Mob->MobType = SavedRecord.MobType;
+	Mob->CurrentHealth = SavedRecord.Health;
+	UGameplayStatics::FinishSpawningActor(Mob, SpawnTransform);
+
+	Mob->InitializeMob(SavedRecord.MobType, WorldGenerator);
+	Mob->SetHealthValue(SavedRecord.Health);
+	Mob->bIsAlive = SavedRecord.bAlive && Mob->CurrentHealth > 0.0f;
+	Mob->SetActorLocationAndRotation(SavedRecord.Location, FRotator(0.0f, SavedRecord.Yaw, 0.0f), false, nullptr, ETeleportType::TeleportPhysics);
+	UpdateRecordFromActor(Mob);
+	return Mob;
+}
+
+void UEntityRecordSubsystem::UpdateActivation(AWorldGenerator* WorldGenerator)
+{
+	if (!WorldGenerator)
+	{
+		return;
+	}
+
+	// First capture/destroy actors that left entity-ticking chunks.
+	TArray<AMobCharacter*> ActorsToDeactivate;
+	for (const TPair<uint64, TWeakObjectPtr<AMobCharacter>>& Pair : ActiveActors)
+	{
+		AMobCharacter* Mob = Pair.Value.Get();
+		if (!Mob)
+		{
+			continue;
+		}
+		if (!WorldGenerator->IsWorldLocationEntityTicking(Mob->GetActorLocation()))
+		{
+			ActorsToDeactivate.Add(Mob);
+		}
+	}
+	for (AMobCharacter* Mob : ActorsToDeactivate)
+	{
+		DeactivateActor(Mob);
+	}
+
+	// Then reactivate records whose chunks are simulated again, under a small per-pass budget.
+	TArray<uint64> RecordsToActivate;
+	for (const TPair<uint64, FEntityRecord>& Pair : Records)
+	{
+		const FEntityRecord& Record = Pair.Value;
+		if (!Record.bAlive || ActiveActors.Contains(Record.EntityId))
+		{
+			continue;
+		}
+		if (WorldGenerator->IsChunkEntityTicking(
+			WorldGenerator->WorldLocationToChunkCoord(Record.Location)))
+		{
+			RecordsToActivate.Add(Record.EntityId);
+			if (RecordsToActivate.Num() >= MaxActivationsPerPass)
+			{
+				break;
+			}
+		}
+	}
+
+	for (const uint64 EntityId : RecordsToActivate)
+	{
+		if (const FEntityRecord* Record = Records.Find(EntityId))
+		{
+			ActivateRecord(*Record, WorldGenerator);
+		}
+	}
+}
+
+bool UEntityRecordSubsystem::SaveRecords(const AWorldGenerator* WorldGenerator)
+{
+	if (!WorldGenerator)
+	{
+		return false;
+	}
+
+	RefreshAllActiveRecords();
+
+	const FString FilePath = GetRecordsFilePath(WorldGenerator);
+	IPlatformFile& PlatformFile = FPlatformFileManager::Get().GetPlatformFile();
+	PlatformFile.CreateDirectoryTree(*FPaths::GetPath(FilePath));
+
+	FBufferArchive Archive;
+	uint32 Magic = EntityRecordMagic;
+	int32 Version = EntityRecordVersion;
+	Archive << Magic;
+	Archive << Version;
+	Archive << NextEntityId;
+
+	int32 Count = Records.Num();
+	Archive << Count;
+	for (const TPair<uint64, FEntityRecord>& Pair : Records)
+	{
+		const FEntityRecord& Record = Pair.Value;
+		uint64 EntityId = Record.EntityId;
+		uint8 MobType = static_cast<uint8>(Record.MobType);
+		FVector Location = Record.Location;
+		float Yaw = Record.Yaw;
+		float Health = Record.Health;
+		bool bAlive = Record.bAlive;
+		bool bPersistent = Record.bPersistent;
+		Archive << EntityId;
+		Archive << MobType;
+		Archive << Location;
+		Archive << Yaw;
+		Archive << Health;
+		Archive << bAlive;
+		Archive << bPersistent;
+	}
+
+	return FFileHelper::SaveArrayToFile(Archive, *FilePath);
+}
+
+bool UEntityRecordSubsystem::LoadRecords(const AWorldGenerator* WorldGenerator)
+{
+	if (!WorldGenerator)
+	{
+		return false;
+	}
+
+	const FString FilePath = GetRecordsFilePath(WorldGenerator);
+	TArray<uint8> FileBytes;
+	if (!FFileHelper::LoadFileToArray(FileBytes, *FilePath) || FileBytes.Num() < 20)
+	{
+		return false;
+	}
+
+	FMemoryReader Reader(FileBytes);
+	uint32 Magic = 0;
+	int32 Version = 0;
+	uint64 LoadedNextId = 1;
+	Reader << Magic;
+	Reader << Version;
+	if (Magic != EntityRecordMagic || Version != EntityRecordVersion)
+	{
+		return false;
+	}
+	Reader << LoadedNextId;
+
+	int32 Count = 0;
+	Reader << Count;
+	if (Count < 0 || Count > MaxEntityRecords)
+	{
+		return false;
+	}
+
+	// Merge with records already created by placed actors during BeginPlay. The live Actor wins
+	// for an id it already owns; the file supplies every inactive record.
+	NextEntityId = FMath::Max<uint64>(NextEntityId, LoadedNextId);
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		FEntityRecord Record;
+		uint8 MobType = 0;
+		Reader << Record.EntityId;
+		Reader << MobType;
+		Reader << Record.Location;
+		Reader << Record.Yaw;
+		Reader << Record.Health;
+		Reader << Record.bAlive;
+		Reader << Record.bPersistent;
+		Record.MobType = static_cast<EMobType>(MobType);
+		if (!Reader.IsError() && Record.EntityId != 0)
+		{
+			Records.FindOrAdd(Record.EntityId, Record);
+			NextEntityId = FMath::Max<uint64>(NextEntityId, Record.EntityId + 1);
+		}
+	}
+	return !Reader.IsError();
+}
+
+void UEntityRecordSubsystem::ClearAll()
+{
+	Records.Reset();
+	ActiveActors.Reset();
+	NextEntityId = 1;
+}
+
+int32 UEntityRecordSubsystem::GetActiveActorCount() const
+{
+	int32 Count = 0;
+	for (const TPair<uint64, TWeakObjectPtr<AMobCharacter>>& Pair : ActiveActors)
+	{
+		Count += Pair.Value.IsValid() ? 1 : 0;
+	}
+	return Count;
+}
+
+bool UEntityRecordSubsystem::GetRecord(const uint64 EntityId, FEntityRecord& OutRecord) const
+{
+	if (const FEntityRecord* Found = Records.Find(EntityId))
+	{
+		OutRecord = *Found;
+		return true;
+	}
+	return false;
+}
+
+AMobCharacter* UEntityRecordSubsystem::FindMobForRecord(const uint64 EntityId) const
+{
+	const TWeakObjectPtr<AMobCharacter>* Found = ActiveActors.Find(EntityId);
+	return Found ? Found->Get() : nullptr;
+}
+
+FString UEntityRecordSubsystem::GetRecordsFilePath(const AWorldGenerator* WorldGenerator) const
+{
+	if (!WorldGenerator)
+	{
+		return FString();
+	}
+	return FPaths::Combine(
+		FPaths::ProjectSavedDir(),
+		TEXT("SaveGames"),
+		FString::Printf(TEXT("World_%d"), WorldGenerator->WorldSeed),
+		TEXT("Entities.dat"));
+}
+
+void UEntityRecordSubsystem::RefreshAllActiveRecords()
+{
+	for (const TPair<uint64, TWeakObjectPtr<AMobCharacter>>& Pair : ActiveActors)
+	{
+		if (AMobCharacter* Mob = Pair.Value.Get())
+		{
+			UpdateRecordFromActor(Mob);
+		}
+	}
+}
+
+void UEntityRecordSubsystem::StartActivationTimer()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(
+			ActivationTimerHandle,
+			this,
+			&UEntityRecordSubsystem::OnActivationTimer,
+			ActivationIntervalSeconds,
+			true);
+	}
+}
+
+void UEntityRecordSubsystem::StopActivationTimer()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ActivationTimerHandle);
+	}
+}
+
+void UEntityRecordSubsystem::OnActivationTimer()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (AWorldGenerator* WorldGenerator = Cast<AWorldGenerator>(
+			UGameplayStatics::GetActorOfClass(World, AWorldGenerator::StaticClass())))
+		{
+			UpdateActivation(WorldGenerator);
+		}
+	}
+}

@@ -5,8 +5,18 @@
 #include "Simulation/SimulationCadenceReceiver.h"
 #include "PlayerVitalSystem.generated.h"
 
+class UAbilitySystemComponent;
+class UCharacterAttributeSet;
+class AMobCharacter;
+class APawn;
+class APlayerController;
+struct FOnAttributeChangeData;
+
 /** Delegate for health changes */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnHealthChanged, float, NewHealth, float, MaxHealth, float, DamageAmount);
+
+/** Delegate for stamina changes */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnStaminaChanged, float, NewStamina, float, MaxStamina);
 
 /** Delegate for XP changes */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnXPChanged, int32, CurrentXP, int32, XPToNextLevel, int32, Level);
@@ -20,7 +30,12 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLevelUp, int32, NewLevel);
 /**
  * UPlayerVitalSystem
  *
- * Manages the player's health, natural regeneration, experience points, and leveling.
+ * Owns the player's GAS ability system and exposes the vitals facade used by the HUD, mobs,
+ * projectiles, and XP pickups. Health, stamina, armor, attack power, and movement speed live in
+ * UCharacterAttributeSet; this component only drives them and mirrors them for Blueprint/UI.
+ *
+ * It creates its AbilitySystemComponent on the owning Pawn when the Pawn does not already
+ * provide one, so the existing Blueprint character needs no reparenting.
  *
  * Health: 20.0 max (10 hearts × 2 half-hearts), natural regen 1 HP per 4 seconds.
  * XP: Level formula XPToNextLevel = 7 + (Level * 3), matching simplified Minecraft curve.
@@ -36,8 +51,19 @@ public:
 	/** Scheduler-owned cadence entry point (Game Thread). */
 	virtual void HandleSimulationCadence(ELegacySimulationProbe Probe, double StepSeconds) override;
 
+	// ==================== GAS ====================
+
+	/** Ability system owned by the player Pawn (created at BeginPlay when absent). */
+	UFUNCTION(BlueprintPure, Category = "Vitals|GAS")
+	UAbilitySystemComponent* GetAbilitySystemComponent() const { return AbilitySystemComponent; }
+
+	/** Shared attribute set carrying health, stamina, armor, attack power, and move speed. */
+	UFUNCTION(BlueprintPure, Category = "Vitals|GAS")
+	UCharacterAttributeSet* GetCharacterAttributeSet() const { return AttributeSet; }
+
 	// ==================== HEALTH ====================
 
+	/** Starting/maximum health. Applied to the attribute set on BeginPlay. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Health")
 	float MaxHealth = 20.0f;
 
@@ -55,6 +81,67 @@ public:
 	/** Whether the player is currently alive */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vitals|Health")
 	bool bIsAlive = true;
+
+	/** Automatically respawn after the death delay. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Death")
+	bool bAutoRespawn = true;
+
+	/** Delay before the automatic respawn, in seconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Death", meta = (ClampMin = "0.5", ClampMax = "30.0"))
+	float RespawnDelaySeconds = 3.0f;
+
+	// ==================== STAMINA ====================
+
+	/** Starting/maximum stamina. Applied to the attribute set on BeginPlay. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Stamina")
+	float MaxStamina = 100.0f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vitals|Stamina")
+	float CurrentStamina = 100.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Stamina")
+	bool bStaminaRegenEnabled = true;
+
+	/** Stamina restored per second while below maximum. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Stamina")
+	float StaminaRegenRate = 10.0f;
+
+	// ==================== COMBAT ====================
+
+	/** Starting armor points (0-20). Combat damage is mitigated through the Minecraft formula. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Combat", meta = (ClampMin = "0.0", ClampMax = "20.0"))
+	float Armor = 0.0f;
+
+	/** Starting attack power used by abilities and tool damage. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Combat", meta = (ClampMin = "0.0"))
+	float AttackPower = 1.0f;
+
+	/** Enables the built-in left-click melee attack. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Combat")
+	bool bEnableMeleeAttack = true;
+
+	/** Melee reach in Unreal units (300 = 3 blocks). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Combat", meta = (ClampMin = "50.0", ClampMax = "600.0"))
+	float MeleeAttackRange = 300.0f;
+
+	/** Damage dealt with no sword equipped. Higher than Minecraft's fist for playability. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Combat", meta = (ClampMin = "1.0", ClampMax = "20.0"))
+	float UnarmedAttackDamage = 3.0f;
+
+	/** Minimum time between two melee hits. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vitals|Combat", meta = (ClampMin = "0.05", ClampMax = "2.0"))
+	float MeleeAttackCooldown = 0.35f;
+
+	/** Resolve the first living mob in the view cone with line of sight. */
+	UFUNCTION(BlueprintPure, Category = "Vitals|Combat")
+	static AMobCharacter* FindMeleeTarget(
+		APlayerController* PlayerController,
+		APawn* Instigator,
+		float Range = 300.0f);
+
+	/** Trace the player view and damage the first mob in reach. Returns true when a mob was hit. */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Combat")
+	bool TryMeleeAttack();
 
 	// ==================== EXPERIENCE ====================
 
@@ -77,6 +164,9 @@ public:
 	FOnHealthChanged OnHealthChanged;
 
 	UPROPERTY(BlueprintAssignable, Category = "Vitals|Events")
+	FOnStaminaChanged OnStaminaChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Vitals|Events")
 	FOnXPChanged OnXPChanged;
 
 	UPROPERTY(BlueprintAssignable, Category = "Vitals|Events")
@@ -87,13 +177,25 @@ public:
 
 	// ==================== HEALTH FUNCTIONS ====================
 
-	/** Apply damage to the player. Returns actual damage dealt. */
+	/** Apply damage to the player. Returns actual damage dealt after armor. */
 	UFUNCTION(BlueprintCallable, Category = "Vitals|Health")
 	float ApplyDamage(float DamageAmount, AActor* DamageSource = nullptr);
 
 	/** Heal the player by the given amount. Returns actual health restored. */
 	UFUNCTION(BlueprintCallable, Category = "Vitals|Health")
 	float Heal(float HealAmount);
+
+	/** Apply or refresh a burning DOT through GAS. */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Health")
+	bool ApplyBurning(float DurationSeconds = 4.0f, float DamagePerTick = 1.0f);
+
+	/** Apply or refresh a poison DOT through GAS. Poison cannot kill. */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Health")
+	bool ApplyPoison(float DurationSeconds = 6.0f, float DamagePerTick = 1.0f);
+
+	/** Remove all active burning and poison effects. */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Health")
+	void ClearDamageOverTime();
 
 	/** Instantly kill the player */
 	UFUNCTION(BlueprintCallable, Category = "Vitals|Health")
@@ -106,6 +208,35 @@ public:
 	/** Returns health as a normalized value [0.0 - 1.0] for UI */
 	UFUNCTION(BlueprintPure, Category = "Vitals|Health")
 	float GetHealthPercent() const { return MaxHealth > 0.0f ? CurrentHealth / MaxHealth : 0.0f; }
+
+	// ==================== STAMINA FUNCTIONS ====================
+
+	/** Consume stamina. Returns false when the player does not have enough. */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Stamina")
+	bool ConsumeStamina(float Amount);
+
+	/** Restore stamina. Returns the amount actually restored. */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Stamina")
+	float RestoreStamina(float Amount);
+
+	UFUNCTION(BlueprintPure, Category = "Vitals|Stamina")
+	float GetStaminaPercent() const { return MaxStamina > 0.0f ? CurrentStamina / MaxStamina : 0.0f; }
+
+	// ==================== COMBAT FUNCTIONS ====================
+
+	/** Set armor points (0-20) on the GAS attribute set. */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Combat")
+	void SetArmor(float NewArmor);
+
+	UFUNCTION(BlueprintPure, Category = "Vitals|Combat")
+	float GetArmorValue() const;
+
+	/** Set attack power on the GAS attribute set. */
+	UFUNCTION(BlueprintCallable, Category = "Vitals|Combat")
+	void SetAttackPower(float NewAttackPower);
+
+	UFUNCTION(BlueprintPure, Category = "Vitals|Combat")
+	float GetAttackPowerValue() const;
 
 	// ==================== XP FUNCTIONS ====================
 
@@ -123,9 +254,39 @@ protected:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+	/** Resolve or create the Pawn's ability system and attribute set. */
+	bool ResolveAbilitySystem();
+
+	/** Push the configured starting stats into the attribute set and bind delegates. */
+	void InitializeGAS();
+
+	void RegisterGASDelegates();
+
+	void OnHealthAttributeChanged(const FOnAttributeChangeData& Data);
+	void OnMaxHealthAttributeChanged(const FOnAttributeChangeData& Data);
+	void OnStaminaAttributeChanged(const FOnAttributeChangeData& Data);
+	void OnMaxStaminaAttributeChanged(const FOnAttributeChangeData& Data);
+	void OnMoveSpeedAttributeChanged(const FOnAttributeChangeData& Data);
+
+	/** Movement speed used to seed the GAS attribute. */
+	float ResolveMoveSpeed() const;
+
 	float RegenAccumulator = 0.0f;
+	float StaminaRegenAccumulator = 0.0f;
 
 	void ProcessRegen(float DeltaTime);
+	void ProcessStaminaRegen(float DeltaTime);
 	void HandleDeath();
+	void HandleRespawnTimer();
 	void RecalculateXPProgress();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vitals|GAS", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UAbilitySystemComponent> AbilitySystemComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vitals|GAS", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UCharacterAttributeSet> AttributeSet;
+
+	bool bGASInitialized = false;
+	FTimerHandle RespawnTimerHandle;
+	double LastMeleeAttackTime = -1000.0;
 };
