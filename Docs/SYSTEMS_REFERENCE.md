@@ -432,6 +432,10 @@ Autonomous hostile creature pawn.
   so `AddMovementInput`, wandering, chase, and `LaunchCharacter` knockback simulate even when a
   runtime-spawned mob has no controller. The spawner also calls `SpawnDefaultController()` for
   normal mobs so AI perception works; the Angel keeps its custom controller-free behavior.
+- **Despawn**: natural mobs farther than `SoftDespawnDistance` (3200 cm) with no target accumulate
+  `NoActionTime`; after `SoftDespawnTime` (30 s) plus `EntityId % 20` seconds they are removed
+  without loot/XP. `bPersistent` POI/boss/Angel mobs never soft-despawn and the flag round-trips
+  through `FEntityRecord`. The spawner still hard-despawns beyond 128 blocks.
 - **Key Functions**:
   - `static void GetMobTexturePaths(EMobType InType, FString& OutBaseColor, FString& OutNormal, FString& OutSpecular)`: Returns Patrix entity PBR texture paths.
 - **Navigation**: `Private/Navigation/VoxelPathfinder.cpp` provides bounded A* over floor voxels
@@ -582,7 +586,7 @@ are recorded in ADR-0003.
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on
   `DaySequence`). Enabled in `MinecraftDeWish.uproject` since 2026-12-07. See
-  `Docs/architecture/adr-0021-celestial-vault-sky.md`.
+  `Docs/architecture/adr-0024-celestial-vault-sky.md`.
 - **Placement**: one instance in `/Game/FirstPerson/Lvl_FirstPersonTest` at the origin, configured
   with `DSCA_CelestialVault`, `DT_HYGCatalog_10K`, `DT_SolarSystemPlanets`, latitude 48.85 /
   longitude 2.35, `RunDayCycle = false`.

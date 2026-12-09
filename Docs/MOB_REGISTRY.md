@@ -23,7 +23,9 @@ feature. The table below records what the code actually drops today.
 
 ## Natural spawning
 
-All four hostile types are `EMobSpawnCategory::Monster`. Default category rules live in
+The four classic hostile types (Zombie, Skeleton, Spider, Creeper) are
+`EMobSpawnCategory::Monster`. The Weeping Angel is a separate horror predator with its own
+component and is not part of this generic Monster table. Default category rules live in
 `design/gdd/natural-spawning.md`:
 
 | Knob | Default |
@@ -33,6 +35,7 @@ All four hostile types are `EMobSpawnCategory::Monster`. Default category rules 
 | Local cap | 12 within 64 blocks |
 | Attempts per 2 s cycle | 6 |
 | Group size | 1 (solo distribution) |
+| Despawn | 128 blocks hard; 32 blocks + 30 s idle soft |
 | Light band | 0–6 |
 | Weights | Zombie 40, Skeleton 25, Spider 20, Creeper 15 |
 
@@ -135,7 +138,7 @@ Silent ambush stalker that self-detonates near players.
 - **Health**: 20.0 HP (10 hearts)
 - **Armor**: 0.0 points (GAS)
 - **Attack Damage**: Up to 43.0 HP (lethal at ground zero)
-- **Movement Speed**: 220.0 cm/s
+- **Movement Speed**: 250.0 cm/s
 - **Detection Range**: 16.0 meters (1600 cm)
 - **Attack Range**: 3.0 meters (300 cm)
 - **Fuse Duration**: 1.5 seconds (`ExplosionFuseTimer`)

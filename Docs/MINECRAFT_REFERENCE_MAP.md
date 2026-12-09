@@ -230,7 +230,9 @@ Proven behavior to retain:
 Current project status (v1, 2026-12-08):
 
 - Implemented: stable mob records, `Actor <-> Record` activation/deactivation, death removal,
-  deferred activation with preserved health/type, and versioned `Entities.dat` persistence.
+  deferred activation with preserved health/type, versioned `Entities.dat` persistence,
+  Minecraft-style soft despawn for natural mobs, and `bPersistent` round-trip for POI/boss/Angel
+  records.
 - Still missing: section spatial index, AI memory/inventory/effects in records, “moved while
   away” simulation, async record I/O, and non-mob entity records.
 
@@ -382,12 +384,14 @@ Proven behavior to retain:
 - Persistent mobs are excluded from natural-cap and despawn accounting.
 - Candidate chunks are selected from simulation-active regions, not arbitrary predicted terrain.
 
-Current project status (v1, 2026-12-07):
+Current project status (v1, 2026-12-08):
 
-- Implemented: category/global/per-player local caps, group spawning, loaded-column surface scan,
-  weighted type tables, deterministic RNG, and hard despawn.
+- Implemented: category/global/per-player local caps, solo distribution around the player,
+  loaded-column surface scan, predicted-height and physical floor validation, weighted type tables,
+  deterministic RNG, hard despawn, Minecraft-style soft despawn (32 blocks / 30 s idle), persistent
+  POI/boss/Angel records, and runtime AI controller/physics for spawned mobs.
 - Still missing: eligible-chunk-scaled global caps, biome/structure tables, placement registry,
-  persistence/name-tag exceptions, soft despawn/age, and multi-player local caps.
+  name-tag persistence exceptions, and multi-player local caps.
 - Candidate generation is still Game Thread-only; it does not yet consume immutable snapshots.
 
 Target:

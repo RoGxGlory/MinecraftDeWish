@@ -61,6 +61,7 @@ FEntityRecord UEntityRecordSubsystem::RegisterActor(AMobCharacter* Mob)
 	Record.Yaw = Mob->GetActorRotation().Yaw;
 	Record.Health = Mob->CurrentHealth;
 	Record.bAlive = Mob->bIsAlive;
+	Record.bPersistent = Mob->bPersistent;
 	ActiveActors.Add(Mob->EntityId, Mob);
 	return Record;
 }
@@ -85,6 +86,7 @@ void UEntityRecordSubsystem::RegisterActiveActor(AMobCharacter* Mob)
 	Record.Yaw = Mob->GetActorRotation().Yaw;
 	Record.Health = Mob->CurrentHealth;
 	Record.bAlive = Mob->bIsAlive;
+	Record.bPersistent = Mob->bPersistent;
 	ActiveActors.Add(Mob->EntityId, Mob);
 }
 
@@ -124,6 +126,7 @@ void UEntityRecordSubsystem::UpdateRecordFromActor(AMobCharacter* Mob)
 	Record->Yaw = Mob->GetActorRotation().Yaw;
 	Record->Health = Mob->CurrentHealth;
 	Record->bAlive = Mob->bIsAlive;
+	Record->bPersistent = Mob->bPersistent;
 }
 
 void UEntityRecordSubsystem::DeactivateActor(AMobCharacter* Mob)
@@ -189,6 +192,7 @@ AMobCharacter* UEntityRecordSubsystem::ActivateRecord(
 	UGameplayStatics::FinishSpawningActor(Mob, SpawnTransform);
 
 	Mob->InitializeMob(SavedRecord.MobType, WorldGenerator);
+	Mob->bPersistent = SavedRecord.bPersistent;
 	Mob->SetHealthValue(SavedRecord.Health);
 	Mob->bIsAlive = SavedRecord.bAlive && Mob->CurrentHealth > 0.0f;
 	Mob->SetActorLocationAndRotation(SavedRecord.Location, FRotator(0.0f, SavedRecord.Yaw, 0.0f), false, nullptr, ETeleportType::TeleportPhysics);

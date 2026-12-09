@@ -13,9 +13,31 @@ Format: `adr-NNNN-short-slug.md`, four-digit, never renumbered. An ADR is immuta
 | [0001](adr-0001-lumen-mandatory.md) | Lumen is mandatory on every quality level | Accepted | 2026-11-09 |
 | [0002](adr-0002-generated-vs-player-voxel-writes.md) | Generated voxel writes are not player edits | Accepted | 2026-11-09 |
 | [0003](adr-0003-block-crack-overlay-driver.md) | Block crack overlay is driven by the Blueprint mining timer | Accepted | 2026-11-10 |
+| [0004](adr-0004-render-policy.md) | Rendering policy: ray tracing, Nanite scope, Substrate | Accepted | 2026-11-10 |
+| [0005](adr-0005-combat-architecture.md) | Combat and ability architecture: custom action layer with GAS-ready contract | Accepted (stats amended by 0023) | 2026-11-10 |
+| [0006](adr-0006-equipment-presentation.md) | Equipment presentation: static-mesh tools on sockets, skeletal arms | Accepted | 2026-11-10 |
+| [0007](adr-0007-tools-data-model.md) | Tools and weapons data model: DT_Tools replaces hardcoded values | Accepted | 2026-11-10 |
+| [0008](adr-0008-blender-pipeline.md) | Blender to Unreal asset pipeline | Accepted | 2026-11-10 |
+| [0009](adr-0009-mob-behavior-architecture.md) | Mob behavior architecture: C++ base, Blueprint content, StateTree decisions | Accepted | 2026-11-10 |
+| [0010](adr-0010-mob-skeletons.md) | Mob skeletons and animation sharing | Accepted | 2026-11-10 |
+| [0011](adr-0011-data-oriented-chunk-store.md) | Paletted voxel sections and asynchronous chunk pipeline | Proposed | 2026-11-10 |
+| [0012](adr-0012-off-thread-meshing-pipeline.md) | Off-thread meshing pipeline | Superseded by 0011 | 2026-11-11 |
+| [0013](adr-0013-custom-scene-proxy.md) | Custom scene proxy with pooled RHI buffers | Proposed | 2026-11-11 |
+| [0014](adr-0014-terrain-material-split.md) | Terrain material split (Opaque / Cutout / Translucent) | Proposed | 2026-11-11 |
+| [0015](adr-0015-greedy-meshing-baked-ao.md) | Greedy meshing with baked ambient occlusion | Proposed | 2026-11-11 |
 | [0016](adr-0016-weather-system.md) | Weather & Day/Night system architecture | Accepted | 2026-11-11 |
 | [0017](adr-0017-weather-assets.md) | Weather Niagara and Post-Process Material Assets | Accepted | 2026-11-11 |
-| [0018](adr-0018-viewmodel-system.md) | First-Person Viewmodel and Tool Equipment System | Accepted | 2026-11-11 |
+| [0018](adr-0018-viewmodel-system.md) | First-person viewmodel and tool equipment system | Accepted | 2026-11-11 |
+| [0019](adr-0019-mob-blueprint-architecture.md) | Mob Blueprint architecture: C++ base, Blueprint content, StateTree decisions | Accepted | 2026-11-11 |
+| [0020](adr-0020-deterministic-multicore-simulation.md) | Deterministic multicore simulation | Accepted | 2026-12-07 |
+| [0021](adr-0021-weeping-angel-component.md) | Weeping Angel behavior component | Accepted | 2026-12-08 |
+| [0022](adr-0022-entity-records-activation.md) | Entity records and chunk activation | Accepted | 2026-12-08 |
+| [0023](adr-0023-gas-character-stats.md) | GAS-based character stats and damage | Accepted | 2026-12-08 |
+| [0024](adr-0024-celestial-vault-sky.md) | Celestial Vault as the sky and time-of-day authority | Proposed | 2026-12-07 |
+| [0025](adr-0025-mob-persistence-soft-despawn.md) | Mob persistence and Minecraft-style soft despawn | Accepted | 2026-12-08 |
+
+> ADR-0024 is the Celestial Vault decision. It was originally written with the duplicate number
+> 0021; the Weeping Angel ADR keeps 0021, and the index preserves both decisions.
 
 ## Strategy documents
 

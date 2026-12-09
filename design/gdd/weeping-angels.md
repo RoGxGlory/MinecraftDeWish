@@ -1,4 +1,10 @@
-# GDD — Weeping Angels (Behavior)
+# GDD - Weeping Angels (Behavior)
+
+> **Status update 2026-12-08:** core mechanics are implemented (`UWeepingAngelComponent`,
+> `BP_WeepingAngel`, ADR-0021): observation latch, darkness gate, contact kill, breach, noise
+> investigation, poses, invulnerability. Powered-camera observation and some UI/audio feedback
+> remain pending. This is the detailed behavior GDD; `angels.md` is the legacy summary.
+
 
 | Field | Value |
 |---|---|

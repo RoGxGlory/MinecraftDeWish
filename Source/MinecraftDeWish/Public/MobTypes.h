@@ -134,6 +134,10 @@ struct MINECRAFTDEWISH_API FMobDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Behavior")
 	bool bInvulnerable = false;
 
+	/** POI bosses, named mobs and Angels never soft-despawn when far from players. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Behavior")
+	bool bPersistent = false;
+
 	/** Specialized C++ behavior owns movement and decisions instead of the generic goal scheduler. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Behavior")
 	bool bUseCustomBehavior = false;
@@ -153,7 +157,7 @@ struct MINECRAFTDEWISH_API FMobDefinition
 			Def.MaxHealth = 20.0f;
 			Def.AttackDamage = 3.0f;
 			Def.Armor = 2.0f;
-			Def.MoveSpeed = 180.0f;
+			Def.MoveSpeed = 230.0f;
 			Def.AttackRange = 150.0f;
 			Def.DetectionRange = 1600.0f;
 			Def.XPDrop = 5;
@@ -165,7 +169,7 @@ struct MINECRAFTDEWISH_API FMobDefinition
 		case EMobType::Skeleton:
 			Def.MaxHealth = 20.0f;
 			Def.AttackDamage = 4.0f;
-			Def.MoveSpeed = 200.0f;
+			Def.MoveSpeed = 250.0f;
 			Def.AttackRange = 1500.0f; // Ranged attack
 			Def.DetectionRange = 4000.0f; // 40 blocks
 			Def.XPDrop = 5;
@@ -178,7 +182,7 @@ struct MINECRAFTDEWISH_API FMobDefinition
 		case EMobType::Spider:
 			Def.MaxHealth = 16.0f;
 			Def.AttackDamage = 2.0f;
-			Def.MoveSpeed = 260.0f;
+			Def.MoveSpeed = 300.0f;
 			Def.AttackRange = 150.0f;
 			Def.DetectionRange = 1600.0f;
 			Def.XPDrop = 5;
@@ -191,7 +195,7 @@ struct MINECRAFTDEWISH_API FMobDefinition
 		case EMobType::Creeper:
 			Def.MaxHealth = 20.0f;
 			Def.AttackDamage = 0.0f; // Damage is from explosion
-			Def.MoveSpeed = 200.0f;
+			Def.MoveSpeed = 250.0f;
 			Def.AttackRange = 300.0f; // 3 blocks triggers fuse
 			Def.DetectionRange = 1600.0f;
 			Def.XPDrop = 5;
@@ -213,6 +217,7 @@ struct MINECRAFTDEWISH_API FMobDefinition
 			Def.bBurnsInSunlight = false;
 			Def.bInstantKillOnContact = true;
 			Def.bInvulnerable = true;
+			Def.bPersistent = true;
 			Def.bUseCustomBehavior = true;
 			break;
 		}

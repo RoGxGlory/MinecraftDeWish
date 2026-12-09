@@ -122,6 +122,31 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob|Combat")
 	FVector LastKnockbackVelocity = FVector::ZeroVector;
 
+	/** POI bosses, named mobs and Angels never soft-despawn. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Despawn")
+	bool bPersistent = false;
+
+	/** Seconds without a target and farther than SoftDespawnDistance from every player. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob|Despawn")
+	float NoActionTime = 0.0f;
+
+	/** Soft-despawn radius in Unreal units (3200 = 32 blocks, Minecraft monster rule). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Despawn", meta = (ClampMin = "1600.0", ClampMax = "6400.0"))
+	float SoftDespawnDistance = 3200.0f;
+
+	/** No-action seconds before a natural mob may soft-despawn. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Despawn", meta = (ClampMin = "5.0", ClampMax = "300.0"))
+	float SoftDespawnTime = 30.0f;
+
+	/** Minecraft-style despawn decision, deterministic per entity/time. */
+	static bool ShouldSoftDespawn(
+		bool bInPersistent,
+		float InNoActionTime,
+		float DistanceToPlayer,
+		float InSoftDespawnDistance,
+		float InSoftDespawnTime,
+		uint64 InEntityId);
+
 	// ==================== AI STATE ====================
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob|AI")
@@ -244,6 +269,9 @@ private:
 
 	/** Active sunlight burning handle, removed when the mob leaves sunlight. */
 	FActiveGameplayEffectHandle SunBurnHandle;
+
+	/** Remove the record and destroy the actor without loot or XP. */
+	void DespawnNaturally();
 
 	/** Instigator captured while an instant effect resolves, so death keeps kill attribution. */
 	TWeakObjectPtr<AActor> PendingDamageInstigator;

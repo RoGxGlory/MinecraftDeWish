@@ -204,10 +204,10 @@ Layered blend on `spine_01` via `LayeredBlendPerBone` so locomotion continues un
 | Tier | `BaseMiningForce` | `MaxDurability` | Sword `AttackDamage` | `MaxQueueSlots` | `KnockbackImpulse` (cm/s) |
 |---|---|---|---|---|---|
 | None (Hand) | 1.0 | ∞ | 1.0 (fist) | 1 | 0 |
-| Wood | 2.0 | 59 | 3.0 (+2.0) | 2 | 320 |
-| Stone | 4.0 | 131 | 4.0 (+3.0) | 3 | 360 |
-| Iron | 6.0 | 250 | 5.0 (+4.0) | 4 | 400 |
-| Diamond | 10.0 | 1,561 | 6.0 (+5.0) | 5 | 440 |
+| Wood | 2.0 | 59 | 4.0 (+3.0) | 2 | 320 |
+| Stone | 4.0 | 131 | 5.0 (+4.0) | 3 | 360 |
+| Iron | 6.0 | 250 | 6.0 (+5.0) | 4 | 400 |
+| Diamond | 10.0 | 1,561 | 7.0 (+6.0) | 5 | 440 |
 | Obsidian | 15.0 | 2,031 | 8.0 (+7.0) | 6 | 480 |
 
 ### 4.2 Mining speed

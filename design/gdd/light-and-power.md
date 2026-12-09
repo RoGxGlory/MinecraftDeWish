@@ -1,4 +1,9 @@
-# GDD — Light & Power
+# GDD - Light & Power
+
+> **Superseded for current lighting:** `design/gdd/lighting-power.md` is the canonical document for
+> light sources, light levels, torches, and sodium. This file is retained for the phase-3 power-grid
+> design (generator, battery, shedding order); its "0% implemented" lighting status is historical.
+
 
 | Field | Value |
 |---|---|

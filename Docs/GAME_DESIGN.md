@@ -132,10 +132,13 @@ Right-clicking a block within 4 blocks ($400$ UU) initiates interactive subsyste
   death column after 3 s with full health/stamina and no active DOTs (XP loss still applies).
 
 ### 6.2 Hostile Mob Roster
-1. **Zombie**: Melee pursuer, burns in daylight, drops Rotten Flesh / Dirt.
+1. **Zombie**: Melee pursuer, armour 2, burns in daylight, drops Rotten Flesh / Dirt.
 2. **Skeleton**: Ranged pursuer, burns in daylight, drops Bones / Arrows.
-3. **Spider**: Fast low-profile stalker that **climbs vertical walls** to chase the player over 1-block and multi-block obstacles.
+3. **Spider**: Fast low-profile stalker that **climbs vertical walls** to chase the player over 1-block and multi-block obstacles; its bite poisons.
 4. **Creeper**: Silent approach; within 3 blocks, activates a 1.5s fuse timer (cancels if player backs away). On detonation, deals high radial damage and carves a 3-block spherical crater into the voxel world.
+5. **Weeping Angel**: Invulnerable statue that freezes when observed and moves in darkness when unseen; contact is instant death and it can breach one block every 5 seconds. See `design/gdd/angels.md` and ADR-0021.
+
+All hostile mobs use the shared GAS `UCharacterAttributeSet`, take knockback, retaliate when hit, and wander solo around the player (ADR-0023).
 
 ### 6.3 Physical XP Orbs
 - Upon mob defeat, physical `AXPOrbPickup` polyhedral green orbs bounce into the world.

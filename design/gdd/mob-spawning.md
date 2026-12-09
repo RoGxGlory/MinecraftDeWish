@@ -1,4 +1,9 @@
-# GDD — Mob Spawning System
+# GDD - Mob Spawning System
+
+> **Superseded 2026-12-07.** `design/gdd/natural-spawning.md` is the canonical spawner GDD and
+> matches `UMobSpawnerSystem`. This file is retained as historical design material; where it
+> mentions group sizes, attempt counts, distance rules, or caps, the newer document and code win.
+
 
 | Field | Value |
 |---|---|

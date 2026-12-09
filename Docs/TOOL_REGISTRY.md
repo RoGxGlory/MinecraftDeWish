@@ -20,11 +20,11 @@ This document details the tool specialization system, tier progression, mining s
 
 | Tool Tier | Max Durability | Mining Speed Multiplier | Attack Damage Bonus | Max Concurrent Queue Slots |
 |---|---|---|---|---|
-| **None (Hand)** | $\infty$ | $1.0\times$ | $+0.0$ (1.0 base) | 1 block |
-| **Wood** | 59 uses | $2.0\times$ | $+2.0$ (3.0 total) | 2 blocks |
-| **Stone** | 131 uses | $4.0\times$ | $+3.0$ (4.0 total) | 3 blocks |
-| **Iron** | 250 uses | $6.0\times$ | $+4.0$ (5.0 total) | 4 blocks |
-| **Diamond** | 1,561 uses | $10.0\times$ | $+5.0$ (6.0 total) | 5 blocks |
+| **None (Hand)** | $\infty$ | $1.0\times$ | $+0.0$ (3.0 unarmed) | 1 block |
+| **Wood** | 59 uses | $2.0\times$ | $+3.0$ (4.0 total) | 2 blocks |
+| **Stone** | 131 uses | $4.0\times$ | $+4.0$ (5.0 total) | 3 blocks |
+| **Iron** | 250 uses | $6.0\times$ | $+5.0$ (6.0 total) | 4 blocks |
+| **Diamond** | 1,561 uses | $10.0\times$ | $+6.0$ (7.0 total) | 5 blocks |
 | **Obsidian (Netherite)** | 2,031 uses | $15.0\times$ | $+7.0$ (8.0 total) | 6 blocks |
 
 ---

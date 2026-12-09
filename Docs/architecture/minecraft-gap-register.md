@@ -112,7 +112,10 @@ Implemented:
 - death removes the record; deactivation keeps it;
 - versioned `Entities.dat` save/load under `SaveGames/World_<seed>/`;
 - activation pass every 0.5 s with an 8-record budget;
-- identity and persistence tests, including a versioned file round-trip.
+- identity and persistence tests, including a versioned file round-trip;
+- Minecraft-style soft despawn: natural mobs farther than 32 blocks and idle for 30 s despawn
+  with deterministic per-entity jitter; persistent POI/boss/Angel records never do. The
+  `bPersistent` flag is captured and restored by the record.
 
 Still missing:
 
@@ -120,7 +123,7 @@ Still missing:
 - entity memories, inventory, effects, and AI state in the record;
 - “moved while away” coarse simulation;
 - async record I/O and atomic replacement;
-- natural-despawn policy distinct from persistence;
+- category/difficulty-specific despawn rules (peaceful, named mobs, persistence overrides);
 - entity records for non-mob actors.
 
 Blocks: Angel nests, convergence, distant mob simulation, entity persistence, and multi-session
@@ -390,8 +393,9 @@ GAS stats v1 implemented 2026-12-08: shared `UCharacterAttributeSet`, instant da
 effects, periodic burning/poison, player runtime ASC through `UPlayerVitalSystem` (no reparenting),
 enemy ASCs, armor mitigation, and GAS-driven move speed. Combat v1 adds player melee on `IA_Break`,
 mob retaliation, mutual knockback, spider poison, mob grounding, and timed player death/respawn.
-See ADR-0023.
+See ADR-0023. Mob persistence/soft despawn v1 follows `Mob.checkDespawn` (ADR-0025): natural mobs
+idle beyond 32 blocks for 30 s despawn; POI/boss/Angel records persist.
 
 Next package: the async voxel pipeline, because entity records now need a world that can stream
 and simulate chunks without synchronous generation/remesh stalls. No async pipeline or POI
-population is removed or replaced by the v1 ticket/record/GAS packages.
+population is removed or replaced by the v1 ticket/record/GAS/despawn packages.

@@ -146,7 +146,8 @@ void AMobCharacter::ProcessSunlightBurningTimer()
 void AMobCharacter::MobUpdateTimer()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AMobCharacter::MobUpdateTimer);
-	if (UWorld* World = GetWorld())
+	UWorld* World = GetWorld();
+	if (World)
 	{
 		if (UWorldSimulationSubsystem* Simulation = World->GetSubsystem<UWorldSimulationSubsystem>())
 		{
@@ -155,6 +156,35 @@ void AMobCharacter::MobUpdateTimer()
 	}
 	if (!bIsAlive)
 	{
+		return;
+	}
+
+	// Minecraft Mob.checkDespawn: natural mobs far from every player and idle eventually
+	// despawn; persistent POI/boss/Angel records never do.
+	const double NowSeconds = World ? World->GetTimeSeconds() : 0.0;
+	const APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	const float DistanceToPlayer = PlayerPawn
+		? FVector::Dist2D(GetActorLocation(), PlayerPawn->GetActorLocation())
+		: MAX_FLT;
+	const AActor* Target = MemoryBank.GetActor(EMobMemoryType::TargetActor, NowSeconds);
+	if (Target || DistanceToPlayer <= SoftDespawnDistance)
+	{
+		NoActionTime = 0.0f;
+	}
+	else
+	{
+		NoActionTime += 0.1f;
+	}
+
+	if (ShouldSoftDespawn(
+		bPersistent,
+		NoActionTime,
+		DistanceToPlayer,
+		SoftDespawnDistance,
+		SoftDespawnTime,
+		EntityId))
+	{
+		DespawnNaturally();
 		return;
 	}
 
@@ -169,7 +199,7 @@ void AMobCharacter::MobUpdateTimer()
 		const int32 PredictedHeight = WorldGenerator->GetPredictedTerrainHeight(VoxelX, VoxelY);
 		if (CurrentLocation.Z < (static_cast<float>(PredictedHeight) - 20.0f) * BlockScale)
 		{
-			if (UWorld* World = GetWorld())
+			if (World)
 			{
 				if (UEntityRecordSubsystem* Records = World->GetSubsystem<UEntityRecordSubsystem>())
 				{
@@ -222,6 +252,8 @@ void AMobCharacter::InitializeMob(EMobType InType, AWorldGenerator* InWorldGen)
 	MobType = InType;
 	WorldGenerator = InWorldGen;
 	MobDefinition = FMobDefinition::GetDefaultDefinition(InType);
+	bPersistent = MobDefinition.bPersistent;
+	NoActionTime = 0.0f;
 	InitializeAbilitySystem();
 	InitializeGASAttributes();
 	CurrentHealth = AttributeSet ? AttributeSet->GetHealth() : MobDefinition.MaxHealth;
@@ -406,6 +438,39 @@ bool AMobCharacter::ApplyPoison(const float DurationSeconds, const float DamageP
 	}
 	return CharacterGameplayEffects::ApplyPoisoning(
 		AbilitySystemComponent, DamagePerTick, DurationSeconds).IsValid();
+}
+
+bool AMobCharacter::ShouldSoftDespawn(
+	const bool bInPersistent,
+	const float InNoActionTime,
+	const float DistanceToPlayer,
+	const float InSoftDespawnDistance,
+	const float InSoftDespawnTime,
+	const uint64 InEntityId)
+{
+	if (bInPersistent
+		|| DistanceToPlayer <= InSoftDespawnDistance
+		|| InNoActionTime < InSoftDespawnTime)
+	{
+		return false;
+	}
+
+	// Deterministic per-entity jitter, so a whole wave does not vanish on the same tick.
+	const float DespawnDeadline = InSoftDespawnTime
+		+ static_cast<float>(InEntityId % 20);
+	return InNoActionTime >= DespawnDeadline;
+}
+
+void AMobCharacter::DespawnNaturally()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (UEntityRecordSubsystem* Records = World->GetSubsystem<UEntityRecordSubsystem>())
+		{
+			Records->RemoveRecord(EntityId);
+		}
+	}
+	Destroy();
 }
 
 // ==================== SUNLIGHT ====================

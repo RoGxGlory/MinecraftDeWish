@@ -1,4 +1,8 @@
-# GDD — Items, Inventory & Durability
+# GDD - Items, Inventory & Durability
+
+> **Superseded:** `design/gdd/items-loot.md` is the canonical items/loot GDD. This file is retained
+> as historical design material for the older all-in-one item concept.
+
 
 | Field | Value |
 |---|---|

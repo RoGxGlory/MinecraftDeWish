@@ -159,10 +159,12 @@ must have:
 - `design/gdd/natural-spawning.md` defines caps, groups, placement, RNG, and tuning.
 - Deterministic cycle RNG: world seed + simulation tick + cycle + player index.
 - Loaded-column surface scan with headroom validation; no predicted-height spawns.
-- Global, category, and per-player local caps; weighted types; group sizes 1–4.
+- Global, category, and per-player local caps; weighted types; solo distribution (group size 1).
 - Night smoke test: filled the 20-mob cap in 30 s with all four hostile types and valid fallbacks.
-- Still deferred: biome/structure tables, persistence exceptions, soft despawn/age, multi-player
-  local caps, cached heightmap/light queries, and Angel-specific ecology.
+- Soft despawn/persistence implemented 2026-12-08 (32 blocks / 30 s + entity jitter; persistent
+  POI/boss/Angel records).
+- Still deferred: biome/structure tables, name-tag persistence exceptions, multi-player local
+  caps, cached heightmap/light queries, and Angel-specific ecology.
 
 ### Reference
 

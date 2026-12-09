@@ -326,7 +326,7 @@ reaches zero. See `design/gdd/weather-system.md` for the full state table and fo
 ## 9. Sky and Exposure (Celestial Vault)
 
 Since 2026-12-07 the sky, sun, moon, atmosphere, sky light, fog and clouds are owned by an
-`ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault` + `DaySequence`), see ADR-0021.
+`ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault` + `DaySequence`), see ADR-0024.
 `UDayNightCycleSystem` remains the time authority and only pushes the clock into the vault.
 
 ### 9.1 Clock mapping

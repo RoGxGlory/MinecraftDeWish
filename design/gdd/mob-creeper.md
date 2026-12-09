@@ -42,7 +42,7 @@ destroys a wall is a memorable, terrifying event — by design.
 |---|---|---|
 | Health | 20 HP (10 hearts) | Same as Zombie/Skeleton |
 | Attack damage | Up to 43 HP at ground zero (lethal) | Radial; scales with distance from blast center |
-| Movement speed | 220 cm/s | Slowest after Zombie (230); deliberate, stalking pace |
+| Movement speed | 250 cm/s | Same speed as Skeleton (250); deliberate, stalking pace |
 | Detection range | 16 m (1600 cm) | Same as Zombie/Spider |
 | Attack range (fuse trigger) | 3.0 m (300 cm) | Enters Explode state within this distance |
 | Fuse duration | 1.5 s (`ExplosionFuseTimer`) | Hissing countdown before detonation |
@@ -76,7 +76,7 @@ Idle → Wander (silent, slow)
 
 - **Idle / Wander:** slow, silent movement. Creepers do not make ambient noise
   while wandering. They do not hiss until the fuse begins.
-- **Chase:** move toward the player at `MovementSpeed` (220 cm/s). No strafing,
+- **Chase:** move toward the player at `MovementSpeed` (250 cm/s). No strafing,
   no dodge. The Creeper closes distance deliberately.
 - **Explode (fuse):** when the player is within `AttackRange` (3 m), the Creeper
   stops moving, begins hissing, and swells visually (sodium cracks glow from
@@ -269,7 +269,7 @@ XP = 5   (constant, whether killed or detonated)
 | `Health` | 20 | 10–40 | Survivability (before detonation) |
 | `MaxExplosionDamage` | 43 | 20–60 | Lethality at ground zero |
 | `ExplosionRadius` | 3 blocks | 2–5 | Destruction radius |
-| `MovementSpeed` | 220 cm/s | 150–350 | Stalk pressure |
+| `MovementSpeed` | 250 cm/s | 150–350 | Stalk pressure |
 | `DetectionRange` | 1600 cm | 800–3200 | How early the player is noticed |
 | `FuseTriggerRange` | 300 cm | 200–500 | Distance to start fuse |
 | `FuseDuration` | 1.5 s | 0.8–3.0 | Countdown time |

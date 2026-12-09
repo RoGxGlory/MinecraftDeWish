@@ -1,4 +1,4 @@
-# ADR-0021: Celestial Vault as the sky and time-of-day authority
+# ADR-0024: Celestial Vault as the sky and time-of-day authority
 
 ## Status
 Proposed

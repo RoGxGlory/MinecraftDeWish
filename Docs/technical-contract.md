@@ -341,7 +341,7 @@ The terrain material samples `Texture2DArray` resources. The contract is defined
 4. **No direct UI references from gameplay code.** Use delegates / events.
 5. **No `Tick` on actors that do not need per-frame updates.** Prefer timers, delegates, event-driven systems.
 6. **No string comparisons in hot paths.** Use `FName`.
-7. **No direct attribute mutation outside GAS** (once the relevant system is GAS-based).
+7. **No direct attribute mutation outside GAS** for player/enemy stats (both are GAS-based since ADR-0023).
 8. **No new plugins or third-party libraries without an ADR** approved by the Technical Director.
 9. **No `UE_LOG(LogTemp, ...)` in production code.** Use `DEFINE_LOG_CATEGORY_STATIC(LogMinecraftDeWish, Log, All)`.
 10. **Every new gameplay rule needs an automation test.** Test naming: `MinecraftDeWish.<System>.<Behavior>`.

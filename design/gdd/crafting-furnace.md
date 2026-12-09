@@ -1,4 +1,8 @@
-# GDD — Crafting Table & Furnace
+# GDD - Crafting Table & Furnace
+
+> **Superseded:** `design/gdd/crafting-smelting.md` is the canonical crafting/smelting GDD and
+> matches `UCraftingSmeltingSystem`.
+
 
 | Field | Value |
 |---|---|

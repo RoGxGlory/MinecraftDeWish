@@ -76,6 +76,10 @@ Non-spawnable floors: air, leaves, torch, glass, fence, fence door, door, bedroc
 ### Despawn
 
 - Mobs beyond `DespawnDistance` (default 128 blocks) are destroyed immediately.
+- Natural mobs farther than `SoftDespawnDistance` (default 32 blocks) with no target accumulate
+  `NoActionTime`; after `SoftDespawnTime` (default 30 s) plus `EntityId % 20` seconds of
+  deterministic jitter, they despawn without loot or XP.
+- `bPersistent` POI/boss/Angel mobs never soft-despawn; the flag is stored in the entity record.
 - Dead mobs are removed from tracking before caps are evaluated.
 
 ## Formulas
@@ -131,6 +135,8 @@ a torch within `TorchLightRadius`.
 | `MinSpawnDistance` | 24 blocks | Prevents visible pop-in |
 | `MaxSpawnDistance` | 128 blocks | Must stay inside streamed range |
 | `DespawnDistance` | 128 blocks | Hard removal |
+| `SoftDespawnDistance` | 32 blocks | Natural soft-despawn radius |
+| `SoftDespawnTime` | 30 s | Idle time before soft despawn |
 | `TorchLightRadius` | 5 blocks | Torch safety radius |
 | `Category.MaxMobs` | 20 | Monster category cap |
 | `Category.LocalCap` | 12 | Per-player local cap |
@@ -163,3 +169,7 @@ a torch within `TorchLightRadius`.
    selection, group bounds, and seed determinism.
 9. With `bSoloSpawnDistribution` on, each spawn is a single mob at its own angle/distance; no two
    spawns share an anchor.
+10. A natural mob left idle beyond 32 blocks despawns after at least 30 s; a persistent mob does
+    not despawn and survives record reload.
+11. `MinecraftDeWish.Mobs.SoftDespawn` covers the nearby, idle, persistent, jitter, and boundary
+    cases.

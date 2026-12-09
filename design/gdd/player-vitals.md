@@ -1,4 +1,23 @@
-# GDD — Player Vitals (Health, XP, Level, Death, Respawn)
+# GDD - Player Vitals (Health, XP, Level, Death, Respawn)
+
+> **Implementation amendment 2026-12-08 (ADR-0023).** The rules below were written for the
+> pre-GAS float model. The authoritative implementation now uses the shared
+> `UCharacterAttributeSet` and GAS:
+>
+> - **Stats:** Health/MaxHealth, Stamina/MaxStamina, Armor, AttackPower, MoveSpeed, plus
+>   Damage/Healing/Poison meta attributes. `CurrentHealth`/`CurrentStamina` on
+>   `UPlayerVitalSystem` are UI mirrors.
+> - **Damage:** `ApplyDamage` applies the zero-toughness Minecraft armor formula, then runs an
+>   instant `UCharacterDamageEffect`; it returns the actual health lost. Healing runs
+>   `UCharacterHealingEffect`.
+> - **Stamina:** 100 max, 10/s regeneration; `ConsumeStamina`/`RestoreStamina`.
+> - **DOT:** burning (can kill) and poison (stops at 1 HP) are periodic GAS effects.
+> - **Death/respawn:** movement stops, `OnPlayerDied` fires, and the player respawns above the
+>   predicted terrain at the death column after 3 s with full health/stamina and no DOTs.
+> - **Sections 3.2-3.8 and 4.1-4.9 are retained as historical design intent.** Where they
+>   mention direct `CurrentHealth` mutation, returning `CurrentHealth` from damage, or no
+>   armor/stamina, ADR-0023 and `Docs/SYSTEMS_REFERENCE.md` §8 win.
+
 
 | Field | Value |
 |---|---|
