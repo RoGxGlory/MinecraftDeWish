@@ -31,7 +31,7 @@ Implemented and verified:
 - GAS stats and combat v1: shared attribute set, instant/periodic effects, armor, stamina,
   melee/knockback, DOTs, death/respawn (ADR-0023).
 - Entity records and activation v1 with soft despawn/persistence (ADR-0022, ADR-0025).
-- 51 automation tests passing (2026-12-09).
+- 52 automation tests passing (2026-12-09).
 
 ## Critical Gaps (dependency order)
 
@@ -360,7 +360,7 @@ Missing:
 Status: **Partial**
 Reference: `gametest/`, `util/profiling/`, debug subscribers.
 
-Current: 51 unit/logic tests, VoxelBench, telemetry, and PIE smoke checks for combat, spawn,
+Current: 52 unit/logic tests, VoxelBench, telemetry, and PIE smoke checks for combat, spawn,
 movement, grounding, and respawn.
 
 Missing:
@@ -416,7 +416,8 @@ enemy ASCs, armor mitigation, and GAS-driven move speed. Combat v1 adds player m
 with Started+Ongoing consumption, mob retaliation, mutual knockback, spider poison, mob grounding,
 solo spawn distribution, and timed player death/respawn. See ADR-0023. Mob persistence/soft despawn
 v1 follows `Mob.checkDespawn` (ADR-0025): natural mobs idle beyond 32 blocks for 30 s despawn;
-POI/boss/Angel records persist. Full suite **51/51** on 2026-12-09.
+POI/boss/Angel records persist. Full suite **52/52** on 2026-12-09 (including the day/night
+start test).
 
 Next package: the async voxel pipeline, because entity records now need a world that can stream
 and simulate chunks without synchronous generation/remesh stalls. No async pipeline or POI

@@ -132,9 +132,20 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Settings", meta = (ClampMin = "600", ClampMax = "2400"))
 	float CycleDurationSeconds = 1200.0f;
 
+	/**
+	 * Time of day [0.0 - 1.0] at which a new world starts. Applied in BeginPlay, after the
+	 * level and Blueprint defaults, so the game always opens in daylight. Loading a save
+	 * overrides it through LoadWeatherState().
+	 *
+	 * 0.25 = 12:00. The previous 0.05 start (07:12) is before sunrise at the Celestial
+	 * Vault's configured location and date (Paris, January 1), so the sky opened at night.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Settings", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float InitialTimeOfDay = 0.25f;
+
 	/** Current time of day [0.0 - 1.0] */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "DayNight|State")
-	float TimeOfDay = 0.05f; // Start shortly after sunrise
+	float TimeOfDay = 0.25f;
 
 	/** Whether to pause the cycle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DayNight|Settings")

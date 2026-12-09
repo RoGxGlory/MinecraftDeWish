@@ -87,6 +87,13 @@ void UDayNightCycleSystem::BeginPlay()
 	{
 		SetTimeOfDay(StartTimeOverride);
 	}
+	else
+	{
+		// New worlds always begin in daylight. This is applied here, not left to the
+		// serialized TimeOfDay, so a level or Blueprint saved at night cannot reopen dark.
+		// Loaded saves still restore their own time through LoadWeatherState().
+		SetTimeOfDay(InitialTimeOfDay);
+	}
 	bWasDay = IsDay();
 
 	// Initialize interpolated values from the current (default Overcast) state

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | Draft (2026-11-11) |
+| **Status** | Draft (2026-11-11) — implementation reviewed 2026-12-09 |
 | **System owner** | game-designer / systems-designer / gameplay-programmer |
 | **Implementation** | `UDayNightCycleSystem` (cycle, sun pitch, sky light, time string, weather state machine) |
 | **Related** | `design/gdd/weather-system.md`, `design/gdd/lighting-power.md`, `design/gdd/light-and-power.md`, `design/gdd/mob-spawning.md`, `Docs/SYSTEMS_REFERENCE.md` §9, `Docs/GAME_DESIGN.md` §2.2 |
@@ -59,8 +59,13 @@ not the primary feedback.
   spawn in unlit areas.
 - `TimeOfDay` is a normalised float in `[0.0, 1.0)` that advances continuously and wraps
   at 1.0. On wrap, `DayCount` increments by 1.
-- Default initial `TimeOfDay` is `0.05` (shortly after sunrise), so a freshly created world
-  starts in daylight rather than at the exact dawn boundary.
+- A new world starts at `InitialTimeOfDay = 0.25` (12:00). `BeginPlay` applies it explicitly,
+  so a level or Blueprint saved at another hour cannot reopen the game at night. A
+  `-StartTime=<0..1>` command-line value takes precedence (used by night tests), and loading a
+  save restores its own time through `LoadWeatherState()`.
+- The start is noon, not "shortly after sunrise", because Celestial Vault computes a real solar
+  position for its configured location and date (Paris, January 1). At the old `0.05` (07:12)
+  the sun was still about 23° below the horizon: the clock said "day" while the sky was night.
 - The cycle can be paused via `bPauseCycle`; while paused, time does not advance, but weather
   transitions continue to run.
 
@@ -240,7 +245,7 @@ reaches zero. See `design/gdd/weather-system.md` for the full state table and fo
 | Player mines through the night | Cycle continues; no pause. Player can play indefinitely in darkness with torches. |
 | Player sleeps (if sleep is added) | Cycle advances to next dawn; time skipped. (Not implemented in v0.2; reserved for future.) |
 | Save/load mid-cycle | `TimeOfDay`, `DayCount`, `CurrentWeather`, `TargetWeather`, `WeatherTransitionAlpha`, `WeatherTimeRemaining` are saved and restored via `SaveWeatherState` / `LoadWeatherState`. Cycle resumes from saved position. |
-| First spawn | `TimeOfDay` starts at `0.05` (shortly after sunrise). Weather starts as Overcast (see weather GDD). |
+| First spawn | `TimeOfDay` starts at `0.25` (12:00, `InitialTimeOfDay`), so the vault sun is above the horizon. Weather starts as Overcast (see weather GDD). |
 | Cycle duration changed at runtime | `CycleDurationSeconds` is a tuning knob (clamped `[600, 2400]`); changing it mid-cycle scales the advance rate `Δt / CycleDurationSeconds` from the next tick. |
 | Mob burning at dusk boundary | A mob burning at `TimeOfDay = 0.499` stops burning when `TimeOfDay` crosses 0.5 (next 1.0 s timer fire). The timer ensures the check happens on the next tick, not instantly. |
 | Sky exposure during rain | Weather system handles rain particles; sky exposure for burning is based on open-sky check, not weather state. However, burning is explicitly suppressed during Rain (see §3.5). A mob in rain does not burn even if exposed to sky during day. |
@@ -275,6 +280,7 @@ reaches zero. See `design/gdd/weather-system.md` for the full state table and fo
 | Knob | Default | Range (ClampMin/Max) | Effect |
 |---|---|---|---|
 | `CycleDurationSeconds` | 1200.0 | 600–2400 | Total cycle length (day + night). 600 = 10 min, 2400 = 40 min. |
+| `InitialTimeOfDay` | 0.25 | 0.0–1.0 | Start time of a new world (0.25 = 12:00). Ignored when `-StartTime=` is passed; a loaded save restores its own time. |
 | `WeatherTransitionDuration` | 45.0 | 15–120 | Weather change lerp time (s). |
 | `FogDensityMax` | 0.8 | 0.3–1.0 | Maximum fog density (Fog state). |
 | `AshStormProbability` | 0.05 | 0.0–0.2 | Chance of ash storm at night. |
@@ -323,6 +329,8 @@ reaches zero. See `design/gdd/weather-system.md` for the full state table and fo
 - [ ] Surface mob spawning is measurably lower during day than during night.
 - [ ] Performance: cycle update costs < 0.1 ms per frame (tick interval 0.1 s, no per-frame heavy computation).
 - [ ] Pausing the cycle (`bPauseCycle`) stops time advancement but keeps weather transitions running.
+- [ ] A new world starts at `TimeOfDay = 0.25` (12:00) with the vault sun above the horizon; `-StartTime=` still overrides the start and a loaded save restores its saved time.
+
 ## 9. Sky and Exposure (Celestial Vault)
 
 Since 2026-12-07 the sky, sun, moon, atmosphere, sky light, fog and clouds are owned by an
@@ -332,8 +340,9 @@ Since 2026-12-07 the sky, sun, moon, atmosphere, sky light, fog and clouds are o
 ### 9.1 Clock mapping
 
 `Hours24 = fmod(TimeOfDay * 24 + 6, 24)` so that `TimeOfDay` 0.0 = 06:00, 0.25 = 12:00,
-0.5 = 18:00, 0.75 = 00:00. The time is pushed only when it changes by more than one in-game
-minute, to avoid warping the vault sequence every tick.
+0.5 = 18:00, 0.75 = 00:00. The vault plays its sequence continuously for smooth interpolation;
+the clock re-syncs it only when the drift exceeds `VaultResyncThresholdHours` (0.05 h) or on an
+explicit time change (start, save load, debug).
 
 ### 9.2 Ownership split
 
@@ -349,21 +358,23 @@ level.
 
 ### 9.3 Formulas
 
-- Sun fade: `SunFade = clamp(SunElevation / 8, 0, 1)`, `SunIntensity = 120000 * SunFade`
-  (the vault keeps its sun at full intensity below the horizon otherwise).
-- Day factor: `DayFactor = clamp((SunElevation + 3) / 12, 0, 1)`.
+- Sun fade: `SunFade = smoothstep(-3, 12, SunElevation)`,
+  `SunIntensity = VaultSunIntensity * SunFade * CurrentAmbientLightFactor`.
+- Day factor: `DayFactor = smoothstep(-8, 14, SunElevation)`.
 - Exposure: `EV100 = lerp(NightExposureEV100, DayExposureEV100, DayFactor)` applied to both the
   level and the vault post-process volumes with `Min = Max` (eye adaptation disabled).
 - Moon: `MoonIntensity = lerp(NightMoonLightIntensity, 0, DayFactor)`.
-- Volumetric clouds are visible only when `DayFactor > 0.05`.
+- Volumetric clouds are visible only when `SunElevation > -10°` and the weather is not `Clear`.
 
 ### 9.4 Tuning knobs
 
 | Knob | Default | Range | Effect |
 | --- | --- | --- | --- |
-| `DayExposureEV100` | 13.5 | 8 - 18 | Brightness of the day. Higher = darker. |
-| `NightExposureEV100` | 7.0 | 2 - 14 | Brightness of the night. Higher = darker. |
-| `NightMoonLightIntensity` | 40 lux | 0 - 2000 | Stylised moonlight; physical moonlight (0.1 lux) is unreadable. |
+| `InitialTimeOfDay` | 0.25 (12:00) | 0.0–1.0 | Start time of a new world; must keep the physical sun above the horizon for the configured location/date. |
+| `DayExposureEV100` | 12.0 | 8–12 | Brightness of the day. Higher = darker. Cap keeps Lumen's pre-exposure range. |
+| `NightExposureEV100` | 7.0 | 2–14 | Brightness of the night. Higher = darker. |
+| `VaultResyncThresholdHours` | 0.05 | 0.01–1.0 | Allowed drift before the clock warps the vault. |
+| `NightMoonLightIntensity` | 40 lux | 0–2000 | Stylised moonlight; physical moonlight (0.1 lux) is unreadable. |
 | `/Game/Weather/MI_MdwStars` | MagnitudeOffset -6, Size 2.4 | - | Star brightness and size. |
 | `/Game/Weather/MI_MdwDeepSky` | Background Intensity 1.6 | - | Deep sky / Milky Way intensity. |
 
@@ -374,3 +385,20 @@ level.
 - [ ] Exposure stays fixed (no pumping) when the player looks at the sun or the sky.
 - [ ] Night ground luminance stays below ~10% of noon luminance at the same camera.
 - [ ] Removing the vault actor falls back to the legacy sun/atmosphere path without errors.
+
+### 9.6 Start of world (2026-12-09)
+
+The vault is configured for Paris (48.85 N, 2.35 E), GMT+1, on January 1. At the old
+`TimeOfDay = 0.05` (07:12) the computed solar elevation is about -23°: the sky was night while
+`IsDay()` was true, because the gameplay clock uses a fixed 06:00-18:00 window that ignores
+season and latitude.
+
+Resolution: `InitialTimeOfDay = 0.25` (12:00), applied in `BeginPlay` unless `-StartTime=` is
+passed; `LoadWeatherState()` still restores a save's own time. The gameplay day window remains
+the deterministic 0.0-0.5 clock; it is not derived from the physical sun, so mobile spawning
+and burning stay reproducible. Changing the vault's latitude, date, or `InitialTimeOfDay` requires
+re-checking that the start sun is above the horizon.
+
+Evidence: PIE on `Lvl_FirstPersonTest` reads `TimeOfDay = 0.25`, the vault sun is lit
+(`Intensity = 120000`), and `MinecraftDeWish.DayNight.StartsInDaylight` passes; full suite
+**52/52** (2026-12-09).

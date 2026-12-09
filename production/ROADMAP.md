@@ -19,8 +19,8 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 | Product stage | Production — Alpha foundation |
 | Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
 | Build | `MinecraftDeWishEditor` builds on UE 5.8.2 at `D:\Developpement\UE_5.8` |
-| Automation | **51/51 Success** (2026-12-09) |
-| Working tree | Code committed at `12d9ceba`; this architecture/roadmap/backlog sync is uncommitted |
+| Automation | **52/52 Success** (2026-12-09) |
+| Working tree | Clean after the docs sync and the day/night start fix (2026-12-09) |
 | Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn) |
 | Biggest technical blocker | Async voxel pipeline / paletted storage / light |
 | Biggest gameplay blocker | Angel ecology (nests, convergence, runtime validation) and POI population |
@@ -78,7 +78,7 @@ Exit criteria met:
 - [x] Angel core component and `BP_WeepingAngel`.
 - [x] GAS stats/combat, armor, stamina, DOTs, knockback, death/respawn.
 - [x] Chunk simulation domains and entity records.
-- [x] 51 automation tests green; deterministic simulation foundation in shadow mode.
+- [x] 52 automation tests green; deterministic simulation foundation in shadow mode.
 - [x] Architecture index, gap register, and this roadmap exist.
 
 Known debt accepted into M1: Blueprint CDO stat drift, `LogTemp` usage, no CI, no automated PIE

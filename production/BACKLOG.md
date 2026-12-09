@@ -37,6 +37,7 @@ Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
 4. Blueprint CDO stat cleanup. **Next**
 5. Release-note historical banners. **Done**
 6. First POI + Angel nest authoring brief. **Next**
+7. New worlds start at noon so the vault opens in physical daylight. **Done**
 
 ---
 
@@ -78,7 +79,7 @@ Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
 | ARCH-01 | Correct engine/project paths to `D:` and remove false `F:` claims | ARCH | S | **Done** | — | 2026-12-08 audit |
 | ARCH-02 | Refresh ADR index/status (0024 Accepted) | ARCH | S | **Done** | — | `Docs/architecture/README.md` |
 | ARCH-03 | Publish `ROADMAP.md` and `BACKLOG.md` | ARCH | S | **Done** | — | this file |
-| QA-01 | Full automation suite green at 51/51 | QA | S | **Done** | — | 2026-12-09 run |
+| QA-01 | Full automation suite green at 52/52 | QA | S | **Done** | — | 2026-12-09 run |
 | QA-02 | PIE combat/spawn/movement/grounding/respawn smoke | QA | M | **Done** | — | EngineWire session |
 | AI-01 | Angel PIE validation: stalk, contact, breach, dormancy | AI | M | **In progress** | — | ADR-0021, `weeping-angels.md` |
 | CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` values | CONTENT | S | **Next** | — | Audit item 39 |
@@ -92,6 +93,7 @@ Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
 | SIM-01 | Fixed-step clock + deterministic scheduler | SIM | XL | **Done** | — | ADR-0020 |
 | SIM-02 | Chunk simulation domains + player tickets | SIM | L | **Done** | SIM-01 | Gap register §1 |
 | SKY-01 | Celestial Vault sky/time-of-day | ARCH | M | **Done** | — | ADR-0024 |
+| SKY-02 | New worlds start at noon (vault physical daylight) | ARCH | S | **Done** | — | Day/night GDD §9.6 |
 
 ### P1 — M1/M2
 
