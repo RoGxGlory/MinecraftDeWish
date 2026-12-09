@@ -5,6 +5,7 @@
 **Owner:** Producer
 **Technical detail:** `Docs/architecture/minecraft-gap-register.md`
 **Milestones:** `production/ROADMAP.md`
+**Sprint board:** `production/KANBAN.md`
 **Architecture:** `Docs/architecture/README.md`
 
 This is the single prioritized work list. The gap register remains the deep technical analysis;
@@ -29,15 +30,10 @@ Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
 
 ---
 
-## 2. Current Sprint Focus (Sprint 01)
+## 2. Current Sprint Focus
 
-1. Correct stale paths/architecture documentation. **Done**
-2. Publish roadmap and backlog. **Done**
-3. Angel-specific PIE validation (stalk, contact, breach, dormancy). **In progress**
-4. Blueprint CDO stat cleanup. **Next**
-5. Release-note historical banners. **Done**
-6. First POI + Angel nest authoring brief. **Next**
-7. New worlds start at noon so the vault opens in physical daylight. **Done**
+The live board is `production/KANBAN.md` §4. S01 holds `AI-01`, `CONTENT-01`, `POI-01` and
+`QA-03`; update status there, not here, so there is one source of truth.
 
 ---
 
@@ -62,9 +58,9 @@ Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
 | CAM | Cameras, operator, observation staffing | Design only |
 | COLONY | NPC schedules, jobs, recruitment, persistence | Design only |
 | UI | HUD, inventory, crafting, death, accessibility | Partial; parked |
-| AUDIO | Direction, SFX, music, mix | No audio design doc yet |
+| AUDIO | Direction, SFX, music, mix | Audio GDD draft exists; not implemented |
 | PERF | Budgets, benchmarks, LODs, profiling | Harness exists; async gate pending |
-| QA | Tests, CI, PIE automation, release gates | 51 tests; no CI |
+| QA | Tests, CI, PIE automation, release gates | 52 tests; no CI |
 | RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
 | CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
 
@@ -171,7 +167,9 @@ Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
 ### CONTENT-01 — Blueprint CDO cleanup
 
 - Open each `BP_Mob_*` and replace stale `MobDefinition` values with the current defaults
-  (Zombie armor 2 / move 230, Skeleton 250, Spider 300, Creeper 250, Angel persistent).
+  (Rock Elemental armor 4 / move 110, Eye Elemental 140, Spider 300, Creeper 250, Angel persistent).
+- The new `BP_Mob_RockElemental` / `BP_Mob_EyeElemental` already inherit the C++ defaults; only
+  the legacy Spider/Creeper/Angel Blueprints still need the inspector pass.
 - Verify runtime `InitializeMob` no longer needs to correct the displayed stats.
 - Re-run `MinecraftDeWish.Mob.SpawnConditions` and `Mobs.SoftDespawn`.
 

@@ -1,0 +1,346 @@
+# LAMPLIGHTER Kanban
+
+**Status:** Active
+**Last updated:** 2026-12-09
+**Board owner:** Producer
+**Work source:** `production/BACKLOG.md`
+**Milestones:** `production/ROADMAP.md`
+**Technical detail:** `Docs/architecture/minecraft-gap-register.md`
+
+> One card = one backlog ID, or one explicit slice of an XL item (`VOX-01a`, `SAVE-01b`).
+> XL items are split into sprint-sized slices so no card is "3+ weeks" on a 2-week board.
+> The parent ID stays, and every remaining backlog ID appears below, split where needed.
+
+---
+
+## 1. Board Rules
+
+### Columns
+
+| Column | Meaning |
+|---|---|
+| **Backlog** | Accepted work that is not ready to start (dependency open, design question, or not in the current sprint). |
+| **Ready** | Definition of Ready met; can start now. |
+| **In Progress** | Actively being worked. WIP limit: **2** (1 feature + 1 infrastructure/verification). |
+| **Verify** | Code done, waiting on build + full suite + PIE/screenshot evidence. |
+| **Done** | Definition of Done met. Stays in the sprint's Done column until the sprint closes, then moves to §12. |
+
+### Definition of Ready
+
+- Backlog ID and one-line acceptance check exist.
+- Dependencies are `Done`.
+- No open design decision blocks the implementation.
+- The touched systems and test strategy are known.
+
+### Definition of Done
+
+- Code builds (`MinecraftDeWishEditor`).
+- Full automation suite green (currently **52/52**).
+- New rule has a test; visual/gameplay change has PIE or screenshot evidence.
+- Docs updated (`Docs/`, `design/gdd/`, or `production/`).
+- No P0/P1 regression.
+
+### Card format
+
+`**ID** — title · size · estimated days · dependency · evidence required`
+
+### Update ritual
+
+- At sprint start: move Ready cards in, confirm the load, re-check dependencies.
+- Daily: move cards, never exceed WIP 2.
+- At sprint end: verify, archive Done, move unfinished cards to the next sprint or Backlog with a reason.
+- At every milestone gate: review this board against `BACKLOG.md` and `ROADMAP.md`.
+
+---
+
+## 2. Capacity Model
+
+| Item | Value |
+|---|---|
+| Sprint length | 2 weeks |
+| Working days per sprint | 10 |
+| Overhead (bugs, verification, docs, interruptions) | 20% |
+| Effective implementation capacity | ~8 days per sprint |
+| Size → estimate | S = 0.5 d, M = 3.5 d, L = 7.5 d, XL = split into L slices |
+| Rule | At most **one L** per sprint. An M may pair with a gate task or a short slice, not with another L. |
+
+This is a solo-developer plan. It does not assume parallel feature streams. Sprints are capacity
+buckets, not promises; a slipped card moves to the next bucket instead of being compressed.
+
+### Slice map (XL parents)
+
+| Parent | Slices | Milestone |
+|---|---|---|
+| `VOX-01` | `01a`, `01b` | M3 |
+| `VOX-03` | `03a`, `03b` | M3 |
+| `VOX-04` | `04a`, `04b`, `04c` | M3 |
+| `VOX-05` | `05a`, `05b` | M3 |
+| `VOX-06` | `06a`, `06b`, `06c` | M3 |
+| `AI-02` | `02a` (nest/convergence v1), `02b` (full ecology) | M1 / M3 |
+| `AI-03` | `03a`, `03b` | M3 |
+| `COMBAT-04` | `04a`, `04b` | M2 |
+| `ITEM-01` | `01a`, `01b` | M2 |
+| `ITEM-02` | `02a`, `02b` | M2 |
+| `SAVE-01` | `01a`, `01b` | M1 |
+| `PERF-01` | `01a` (baseline), `01b` (after async) | M1 / M3 |
+| `POI-03` | `03a`, `03b` | M3 |
+| `CAM-01` | `01a`, `01b` | M3 |
+| `COLONY-01` | `01a`, `01b` | M3 |
+| `CONTENT-02` | `02a`, `02b`, `02c` | M4 |
+| `MULTI-01` | `01a`, `01b` | M5 |
+
+`GATE-M1`, `GATE-M2`, `GATE-M3`, `GATE-M4`, `POLISH-01` and `RELEASE-GATE` are derived sprint
+tasks, not backlog IDs.
+
+---
+
+## 3. Schedule Truth Check
+
+The roadmap dates were written before the remaining work was itemised. Using the backlog's own
+size estimates and the capacity model above, the remaining work does **not** fit the roadmap
+dates:
+
+| Milestone | Roadmap target | Capacity-based target | Delta | Why |
+|---|---|---|---|---|
+| M1 Playable Horror Slice | End Q1 2027 | **2027-05-21** (S11) | +1 quarter | ~81 person-days of M1 cards + overhead = 10–11 sprints. |
+| M2 Systems Depth | End Q2 2027 | **2027-10-22** (S22) | +2 quarters | ~80.5 person-days after M1 = 11 sprints. |
+| M3 World Scale | End Q3 2027 | **~2028-12** (M3-S29) | +5 quarters | ~211 person-days: async voxel, 192 height, colony, cameras, power. |
+| M4 Content Alpha | End Q4 2027 | **~2029-05** (M4-S9) | +6 quarters | ~61 person-days: content, audio, localization, accessibility, balance. |
+| M5 Beta / Release | 2028 | **~2029-08** (M5-S5) | +~1 year | Release, certification, store, multiplayer audit. |
+
+**This is a capacity calculation, not a commitment.** The board uses the capacity-based schedule
+as the working plan. `ROADMAP.md` keeps its published dates until the user approves a re-baseline.
+
+**Ordering change.** The roadmap's Sprint 02–03 start the async voxel pipeline, but that pipeline
+is M3 scope and about ten L slices. Starting it before M1 would push M1 into late 2027. This board
+keeps M1 content first (S02–S11) and starts VOX in M3. This is part of the re-baseline decision,
+not a silent change.
+
+### If the release must be pulled back toward 2028
+
+The cuts below save ~11 sprints (~5 months) and land M5 around **Q1 2029**:
+
+| Cut | Sprints saved | Consequence |
+|---|---|---|
+| `COLONY-01a/b` (NPC schedules/jobs) | 2 | No colony in v1; phase-3 fantasy deferred. |
+| `CAM-01a/b` (powered cameras/operator) | 2 | No delegated watching in v1; player must watch in person. |
+| `MULTI-01a/b` (replication audit) | 2 | Single-player only at launch. |
+| `VOX-06a/b/c` (192-block height) | 3 | Keep the current world height; 192 height post-launch. |
+| `CONTENT-02c` + `AUDIO-02` polish | 2 | Smaller content/audio pass. |
+
+To reach **end 2028**, add these cuts (about 6 more sprints):
+
+| Cut | Sprints saved | Consequence |
+|---|---|---|
+| `AI-03a/b` (Brain activities/typed sensors) | 2 | Keep AI v1; perception does not scale with content. |
+| `QA-04` (automated PIE runner) | 1 | PIE evidence stays manual. |
+| `SAVE-03` (schema migrations) | 1 | One save schema at launch; no migration from alpha saves. |
+| `CONTENT-02b` (second content pass) | 1 | Smaller content set. |
+| `PERF-02` + `QA-05` (LODs/perf gate) | 1 | Fewer LODs; performance checked manually. |
+
+The full-scope alternative is **~Q3 2029**. This is a product decision, not a scheduling trick.
+
+---
+
+## 4. Current Sprint — S01 (2026-12-09 → 2026-12-22)
+
+**Goal:** close the M1 readiness debt and brief the first POI.
+**Load:** 8.0 / 10 days. **WIP:** 2.
+
+| Backlog | Ready | In Progress | Verify | Done |
+|---|---|---|---|---|
+| **POI-01** — first POI + Angel nest brief · S · 0.5 d · blocked by AI-01 | **CONTENT-01** — clean `BP_Mob_*` CDO stats · S · 0.5 d | **AI-01** — Angel PIE validation: stalk, latch, contact, breach, dormancy · M · 3.5 d | — | **ARCH-01/02/03** — paths, ADR index, roadmap/backlog · Done 2026-12-09 |
+| | **QA-03** — CI: build + automation suite · M · 3.5 d (pulled forward from `Later`) | | | **QA-01** — full suite **52/52** · Done 2026-12-09 |
+| | | | | **REL-01** — historical release banners · Done 2026-12-09 |
+| | | | | **SKY-02** — new worlds start at noon · Done 2026-12-09 |
+
+**Next action:** finish `AI-01` evidence, then start `CONTENT-01` and write `POI-01`; `QA-03` runs
+in parallel as the infrastructure track.
+
+**S01 exit:** at least `AI-01`, `CONTENT-01`, `POI-01`, `QA-03` Done; if `AI-01` slips, `POI-01`
+moves to S02 and `CONTENT-01`/`QA-03` keep the sprint useful.
+
+---
+
+## 5. M1 Sprint Plan (S01–S11)
+
+M1 gate: **2027-05-21**. All cards below are in addition to the S01 board.
+
+| Sprint | ID | Card | Size | Days | Depends | Done when |
+|---|---|---|---|---|---|---|
+| S01 | AI-01 | Angel PIE validation (stalk, latch, contact, breach, dormancy) | M | 3.5 | — | Log + screenshots for all five behaviors; deterministic rule test added. |
+| S01 | CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` | S | 0.5 | — | CDOs match runtime defaults; SpawnConditions + SoftDespawn pass. |
+| S01 | POI-01 | First POI + Angel nest authoring brief | S | 0.5 | AI-01 | Brief covers blockout, evidence/loot props, nest placement, save state, acceptance shots. |
+| S01 | QA-03 | CI: build + automation suite | M | 3.5 | — | CI builds the editor target, runs `Automation RunTests MinecraftDeWish`, fails the merge on red. |
+| S02 | ENT-03 | Section/chunk spatial index for records | L | 7.5 | ENT-01 (Done) | Records query by chunk/section; activation uses the index; save/load and soft despawn pass. |
+| S03 | POI-02 | Section-local POI index | L | 7.5 | POI-01 | POI query by section; first POI registered; deterministic placement test. |
+| S04 | SPWN-02 | POI/nest spawn tickets and activation | L | 7.5 | POI-02, ENT-03 | Nest activity is driven by its POI ticket; per-pass activation budget respected. |
+| S05 | AI-02a | Angel nest + convergence v1 | L | 7.5 | POI-02, SPWN-02 | Nest dormant/active through records; basic night convergence PIE-verified. |
+| S06 | LIGHT-01 | Torch/fuel budget + first generator/powered light | L | 7.5 | — | Fuel drains, generator powers one light, darkness still gates the Angel; resource sink documented. |
+| S07 | COMBAT-03 | Typed damage context/tags | L | 7.5 | COMBAT-01 (Done) | Damage carries category, instigator, source; armor/immunity per category tested. |
+| S08 | COMBAT-05 | One death pipeline + death screen | M | 3.5 | COMBAT-03 | Player/mob death share one pipeline; loot/XP only on death; screen and respawn feedback. |
+| S08 | COMBAT-06 | Gameplay cues/hit VFX/SFX/camera feedback | M | 3.5 | — | Hit cue, damage vignette, knockback feedback; no gameplay state in UI. |
+| S09 | SAVE-01a | Save v2: world/player/POI/records | L | 7.5 | ENT-03, POI-02 | Versioned header; player transform/vitals, records and POI state round-trip. |
+| S10 | SAVE-01b | Save v2: chunks + corruption fallback + Continue | L | 7.5 | SAVE-01a | Continue restores the same world; corrupt file falls back safely; migration note. |
+| S11 | PERF-01a | Fixed-route baseline benchmark | S | 0.5 | — | CSV baseline on a fixed route; p95/p99 recorded. |
+| S11 | UI-01 | HUD restyle + damage vignette/death screen | M | 3.5 | COMBAT-05 | HUD readable at 16:9/21:9/4:3; no UI-owned state; screenshot evidence. |
+| S11 | GATE-M1 | 15-minute playthrough + bugfix buffer | — | 2.0 | all M1 | Fresh save → explore/encounter/hide/fight/loot/save/quit/continue; no P0/P1; suite green. |
+
+**M1 load:** ~81 person-days, spread over 11 sprints (20–25% buffer included).
+
+---
+
+## 6. M2 Sprint Plan (S12–S22)
+
+M2 gate: **2027-10-22**. Goal: replace block proxies and make the economy legible.
+
+| Sprint | ID | Card | Size | Days | Depends | Done when |
+|---|---|---|---|---|---|---|
+| S12 | ITEM-01a | Item registry + definitions | L | 7.5 | — | Stable item IDs, categories, max stack, tags; validation tests. |
+| S13 | ITEM-01b | Stacks + components | L | 7.5 | ITEM-01a | Split/merge, components, conservation property tests. |
+| S14 | ITEM-02a | Authoritative player inventory | L | 7.5 | ITEM-01b | Slot transactions, no UI-owned state, read model exposed. |
+| S15 | ITEM-02b | Containers | L | 7.5 | ITEM-02a | Container records, open/close, validated transfers, save hooks. |
+| S16 | CRAFT-01 | Data-driven recipe registry/cache | L | 7.5 | ITEM-01a | Exact input consumption; deterministic output; registry validation. |
+| S17 | LOOT-01 | Loot tables + XP pipeline | L | 7.5 | ITEM-01a, COMBAT-03 | Context (killer/tool/explosion); death vs despawn; XP orbs. |
+| S18 | COMBAT-04a | Status effect framework | L | 7.5 | COMBAT-03 | Duration/amplifier, apply/remove, GAS tags, tests. |
+| S19 | COMBAT-04b | Immunity, stacking, persistence | L | 7.5 | COMBAT-04a | Immunity rules, stacking, save round-trip. |
+| S20 | SAVE-02 | Async snapshot encode + atomic replacement | L | 7.5 | SAVE-01b | Worker encode, atomic replace, corruption test. |
+| S21 | UI-02 | Inventory/crafting UI on view models | L | 7.5 | ITEM-02b | View models, no UI state, 16:9/21:9/4:3 verified. |
+| S22 | CRAFT-02 | Per-furnace persistent state | M | 3.5 | CRAFT-01 | Furnace state survives save/load; migration note. |
+| S22 | GATE-M2 | Systems gate | — | 2.0 | all M2 | Conservation, crafting, loot, effect and save round-trips pass; no P0/P1. |
+
+**M2 load:** ~80.5 person-days, 11 sprints.
+
+---
+
+## 7. M3 Sprint Plan (M3-S1 → M3-S29)
+
+M3 gate: **~2028-12**. Goal: async voxel pipeline, 192 height, POI scale, colony, cameras, power.
+Dates are sprint buckets, not calendar promises.
+
+| Sprint | ID | Card | Size | Days | Depends | Done when |
+|---|---|---|---|---|---|---|
+| M3-S1 | VOX-01a | Paletted storage types | L | 7.5 | — | Direct/paletted/packed representations; round-trip tests. |
+| M3-S2 | VOX-01b | Packed words + memory benchmark | L | 7.5 | VOX-01a | Packed format, stable IDs, memory benchmark recorded. |
+| M3-S3 | VOX-02 | Heightmaps for spawn/light queries | L | 7.5 | — | Heightmaps match column scans on generated and edited chunks. |
+| M3-S4 | VOX-03a | Immutable chunk snapshots | L | 7.5 | VOX-01b | Snapshot types; no UObject pointers cross the worker boundary. |
+| M3-S5 | VOX-03b | Revision publication + cancellation | L | 7.5 | VOX-03a | Stale results rejected; atomic Game Thread publication; cancellation tested. |
+| M3-S6 | VOX-04a | Worker chunk generation | L | 7.5 | VOX-03b | Generation on workers behind a CVar; Game Thread fallback. |
+| M3-S7 | VOX-04b | Worker light | L | 7.5 | VOX-04a | Light on workers; incremental hooks; boundary tests. |
+| M3-S8 | VOX-04c | Worker meshing/collision | L | 7.5 | VOX-04b | Meshing/collision on workers; chunk seam tests. |
+| M3-S9 | VOX-05a | Incremental sky light | L | 7.5 | VOX-03b | Propagation/removal across chunk boundaries. |
+| M3-S10 | VOX-05b | Block light + scheduled ticks | L | 7.5 | VOX-05a | Block light, scheduled ticks, save parity. |
+| M3-S11 | VOX-06a | 192-height storage/heightmap migration | L | 7.5 | VOX-04c | Storage and heightmaps migrated; save migration note. |
+| M3-S12 | VOX-06b | Worldgen + lighting at 192 | L | 7.5 | VOX-06a | Generation and lighting correct at 192; boundary tests. |
+| M3-S13 | VOX-06c | Render distance/LOD verification | L | 7.5 | VOX-06b | Agreed p95/p99 at target render distance; LOD evidence. |
+| M3-S14 | NAV-01 | Async A* over snapshots + path cache | L | 7.5 | VOX-03b | Paths use snapshots; cache invalidation tested. |
+| M3-S15 | AI-02b | Full Angel nests + convergence | L | 7.5 | AI-02a | Multi-nest ecology, convergence, dormancy, PIE evidence. |
+| M3-S16 | AI-04 | Multi-observer / last-seen Angel behavior | L | 7.5 | AI-02b | Two observers and last-seen memory tested. |
+| M3-S17 | AI-03a | Brain activities | L | 7.5 | AI-02b | Activities drive goals without per-tick polling. |
+| M3-S18 | AI-03b | Typed sensors | L | 7.5 | AI-03a | Staggered typed sensors; perception budget respected. |
+| M3-S19 | POI-03a | Structure pools | L | 7.5 | POI-02 | Pool definitions load and validate. |
+| M3-S20 | POI-03b | Deterministic structure placement | L | 7.5 | POI-03a | Same seed → same POIs; no overlap; boundary tests. |
+| M3-S21 | CAM-01a | Powered camera actor + observation | L | 7.5 | LIGHT-01 | Camera observes the Angel and feeds the observation latch. |
+| M3-S22 | CAM-01b | Camera operator + power dependency | L | 7.5 | CAM-01a, LIGHT-01 | Operator staffing; power loss disables observation. |
+| M3-S23 | LIGHT-02 | Power shedding/generator/battery loop | L | 7.5 | LIGHT-01 | Load shedding, battery, generator fuel loop. |
+| M3-S24 | COLONY-01a | NPC records + schedules | L | 7.5 | POI-03b | NPC records, daily schedules, save/load. |
+| M3-S25 | COLONY-01b | Jobs + recruitment | L | 7.5 | COLONY-01a | Jobs, recruitment, persistence, no duplicate labour. |
+| M3-S26 | QA-04 | Automated PIE scenario runner | L | 7.5 | — | Scripted explore/encounter/save scenario runs unattended. |
+| M3-S27 | TECH-01 | Replace `LogTemp` in touched production files | M | 3.5 | — | Touched files use `LogMinecraftDeWish`; no new `LogTemp`. |
+| M3-S27 | QA-05 | Performance regression gate in CI | M | 3.5 | QA-03, PERF-01a | CI fails on the agreed p95/p99 regression. |
+| M3-S28 | PERF-01b | Before/after async benchmark | M | 3.5 | VOX-04c | Fixed-route comparison recorded; no regression. |
+| M3-S28 | PERF-02 | Mob LODs + dithered fade | M | 3.5 | — | 3 LODs on `SK_Mob_Base`; visible transition verified. |
+| M3-S29 | GATE-M3 | World-scale gate + bugfix buffer | — | 2.0 | all M3 | No sync gen/remesh on the GT; stale results rejected; 192-height budget met; 20+ mobs + nests within budget. |
+
+**M3 load:** ~211 person-days, 29 sprints.
+
+---
+
+## 8. M4 Sprint Plan (M4-S1 → M4-S9)
+
+M4 gate: **~2029-05**. Goal: content-complete alpha.
+
+| Sprint | ID | Card | Size | Days | Depends | Done when |
+|---|---|---|---|---|---|---|
+| M4-S1 | AUDIO-01 | Audio direction + first SFX palette | M | 3.5 | — | Audio GDD reviewed; first palette implemented and mixed. |
+| M4-S1 | UI-03 | Accessibility: remap, text scale, colorblind | M | 3.5 | UI-01 | Minimums verified on all target resolutions. |
+| M4-S2 | AUDIO-02 | Ambience, Angel cues, music | L | 7.5 | AUDIO-01 | Ambience layers, Angel cues, music hook, mix pass. |
+| M4-S3 | SAVE-03 | Schema migrations + corruption recovery | L | 7.5 | SAVE-02 | Old saves migrate; corrupt save recovers safely. |
+| M4-S4 | CONTENT-03 | Angel Source boss objective | L | 7.5 | AI-02b | Source objective implemented and playable. |
+| M4-S5 | CONTENT-02a | Biome content pass A | L | 7.5 | POI-03b | Planned biome set A authored and placed. |
+| M4-S6 | CONTENT-02b | Biome/POI content pass B | L | 7.5 | CONTENT-02a | Planned biome/POI set B authored and placed. |
+| M4-S7 | CONTENT-02c | Content polish pass | L | 7.5 | CONTENT-02b | Art/lighting/audio polish on the full content set. |
+| M4-S8 | POLISH-01 | Balance/localization/accessibility pass (derived) | M | 3.5 | UI-03, LOCAL-01 | Balance numbers cited; strings localized; accessibility verified. |
+| M4-S8 | LOCAL-01 | String tables + localization pass | M | 3.5 | UI-02 | All player-facing text in string tables; locale smoke test. |
+| M4-S9 | GATE-M4 | Alpha gate + playtest report | — | 2.0 | all M4 | Feature-complete; no P0; known issues documented; go/no-go report. |
+
+**M4 load:** ~61 person-days, 9 sprints.
+
+---
+
+## 9. M5 Sprint Plan (M5-S1 → M5-S5)
+
+M5 gate: **~2029-08**. Goal: beta, certification, launch.
+
+| Sprint | ID | Card | Size | Days | Depends | Done when |
+|---|---|---|---|---|---|---|
+| M5-S1 | RELEASE-01 | Release checklist + certification | L | 7.5 | M4 | Checklist passes; platform requirements mapped. |
+| M5-S2 | RELEASE-02 | Store page, build pipeline, launch checklist | L | 7.5 | RELEASE-01 | Store metadata, signed build, launch checklist. |
+| M5-S3 | MULTI-01a | Replication audit | L | 7.5 | — | Authority/ownership audit; no client-authoritative state. |
+| M5-S4 | MULTI-01b | GAS prediction fixes | L | 7.5 | MULTI-01a | Predicted abilities verified under latency/loss. |
+| M5-S5 | RELEASE-GATE | Certification + launch buffer | — | 5.0 | all M5 | Certification passed; launch checklist signed; rollback plan. |
+
+**M5 load:** ~35 person-days, 5 sprints.
+
+---
+
+## 10. Milestone Gates
+
+| Gate | Sprint | Pass condition |
+|---|---|---|
+| **M1** | S11 (2027-05-21) | 15-minute loop from a fresh save: explore → encounter → hide/fight → loot → save → quit → continue; Angel contact/breach/observation PIE-verified; full suite green; no P0/P1. |
+| **M2** | S22 (2027-10-22) | Item conservation, crafting/furnace determinism, loot context, status effects, save round-trip; no block proxies in loot. |
+| **M3** | M3-S29 (~2028-12) | No synchronous generation/remesh on the Game Thread; stale worker results rejected; 192-height and render-distance budget met; 20+ mobs + nests within budget. |
+| **M4** | M4-S9 (~2029-05) | Feature-complete against the approved GDD; no P0; localization/accessibility minimums; alpha playtest report. |
+| **M5** | M5-S5 (~2029-08) | `/release-checklist` and `/launch-checklist` pass; certification; rollback plan. |
+
+---
+
+## 11. Blocked / Decisions Required
+
+| # | Decision | Blocks | Owner | Needed by |
+|---|---|---|---|---|
+| 1 | Approve the capacity re-baseline and the M1-first order (VOX moves to M3) | All milestone dates, Sprint 02–03 | Producer / user | S01 close |
+| 2 | Confirm the first POI type and its nest layout | POI-01 → POI-02 → AI-02a | Game Designer / Level Designer | S01 |
+| 3 | Confirm 192-block height and target render distance | VOX-06, PERF-01b | Technical Director | M3-S1 |
+| 4 | Confirm COLONY and CAM remain in launch scope | COLONY-01, CAM-01 | Creative Director / user | M3-S1 |
+| 5 | Confirm multiplayer is post-launch | MULTI-01 | Technical Director / user | M5-S1 |
+| 6 | Decide whether the EngineWire PIE runner ships or stays a dev tool | QA-04 | Technical Director | M3-S26 |
+
+**Stale backlog notes corrected here:** `audio-system.md` exists (Draft 2026-11-11), so
+`AUDIO-01` is not blocked by a missing GDD; the QA epic is at **52 tests**, still no CI.
+
+---
+
+## 12. Done Log (Reference)
+
+M0 and the current sprint, so the board does not re-open them:
+
+- ARCH-01/02/03 — paths to `D:`, ADR index 0001–0025, roadmap and backlog.
+- QA-01 — full suite **52/52** (2026-12-09).
+- QA-02 — PIE combat/spawn/movement/grounding/respawn smoke.
+- REL-01 — historical release-note banners.
+- SIM-01/02 — fixed-step clock, scheduler, chunk domains, tickets.
+- SPWN-01 — solo spawn distribution + physical floor trace.
+- ENT-01/02 — entity records, activation, `Entities.dat`, soft despawn.
+- COMBAT-01/02 — GAS stats, melee, knockback, DOTs, death/respawn.
+- SKY-01 — Celestial Vault sky.
+- SKY-02 — new worlds start at noon (vault physical daylight).
+
+---
+
+## 13. Change Log
+
+| Date | Change |
+|---|---|
+| 2026-12-09 | Initial board: S01 current, M1–M5 sprint plan, capacity truth check, 50 remaining backlog items split into 76 cards. |
