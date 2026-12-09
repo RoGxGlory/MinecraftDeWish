@@ -24,7 +24,7 @@ bool FEntityRecordIdentityTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	Mob->MobType = EMobType::Zombie;
+	Mob->MobType = EMobType::RockElemental;
 	Mob->CurrentHealth = 17.0f;
 	const FEntityRecord First = Records->RegisterActor(Mob);
 	TestEqual(TEXT("first record gets id 1"), First.EntityId, uint64(1));

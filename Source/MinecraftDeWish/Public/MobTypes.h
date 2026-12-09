@@ -14,11 +14,13 @@ class AMobCharacter;
 UENUM(BlueprintType)
 enum class EMobType : uint8
 {
-	Zombie       = 0 UMETA(DisplayName = "Zombie"),
-	Skeleton     = 1 UMETA(DisplayName = "Skeleton"),
-	Spider       = 2 UMETA(DisplayName = "Spider"),
-	Creeper      = 3 UMETA(DisplayName = "Creeper"),
-	WeepingAngel = 4 UMETA(DisplayName = "Weeping Angel")
+	/** Replaces the Zombie: heavy boulder construct, slow melee bruiser. */
+	RockElemental = 0 UMETA(DisplayName = "Rock Elemental"),
+	/** Replaces the Skeleton: floating eye surrounded by orbiting stones, laser attacker. */
+	EyeElemental  = 1 UMETA(DisplayName = "Eye Elemental"),
+	Spider        = 2 UMETA(DisplayName = "Spider"),
+	Creeper       = 3 UMETA(DisplayName = "Creeper"),
+	WeepingAngel  = 4 UMETA(DisplayName = "Weeping Angel")
 };
 
 /** Broad spawning category. Caps and placement rules are evaluated per category. */
@@ -79,7 +81,7 @@ struct MINECRAFTDEWISH_API FMobDefinition
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob")
-	EMobType MobType = EMobType::Zombie;
+	EMobType MobType = EMobType::RockElemental;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob|Spawning")
 	EMobSpawnCategory SpawnCategory = EMobSpawnCategory::Monster;
@@ -153,30 +155,39 @@ struct MINECRAFTDEWISH_API FMobDefinition
 
 		switch (Type)
 		{
-		case EMobType::Zombie:
-			Def.MaxHealth = 20.0f;
-			Def.AttackDamage = 3.0f;
-			Def.Armor = 2.0f;
-			Def.MoveSpeed = 230.0f;
-			Def.AttackRange = 150.0f;
+		case EMobType::RockElemental:
+			// Slow, heavy melee bruiser. Armor makes it resistant to chip damage.
+			Def.MaxHealth = 40.0f;
+			Def.AttackDamage = 5.0f;
+			Def.Armor = 4.0f;
+			Def.MoveSpeed = 110.0f;
+			Def.AttackRange = 190.0f;
+			Def.AttackCooldown = 2.0f;
 			Def.DetectionRange = 1600.0f;
-			Def.XPDrop = 5;
-			Def.bBurnsInSunlight = true;
-			// Drops: Rotten Flesh (using Dirt as placeholder)
-			Def.Drops.Add({1, 0, 2, 0.85f});
+			Def.XPDrop = 8;
+			Def.bBurnsInSunlight = false;
+			// Drops: cobblestone shards (BlockID 3) and a rare iron core (BlockID 7).
+			Def.Drops.Add({3, 2, 4, 1.0f});
+			Def.Drops.Add({7, 1, 1, 0.15f});
 			break;
 
-		case EMobType::Skeleton:
-			Def.MaxHealth = 20.0f;
-			Def.AttackDamage = 4.0f;
-			Def.MoveSpeed = 250.0f;
-			Def.AttackRange = 1500.0f; // Ranged attack
-			Def.DetectionRange = 4000.0f; // 40 blocks
-			Def.XPDrop = 5;
-			Def.bBurnsInSunlight = true;
+		case EMobType::EyeElemental:
+			// Floating laser artillery. Movement, hover, orbit and attack are custom
+			// (AEyeElementalCharacter); the generic scheduler is skipped.
+			Def.MaxHealth = 30.0f;
+			Def.AttackDamage = 3.0f;
+			Def.Armor = 2.0f;
+			Def.MoveSpeed = 140.0f;
+			Def.AttackRange = 2400.0f;
+			Def.AttackCooldown = 3.0f;
+			Def.DetectionRange = 3200.0f;
+			Def.XPDrop = 12;
+			Def.bBurnsInSunlight = false;
 			Def.bIsRanged = true;
-			// Drops: Bones (using Cobblestone as placeholder), Arrows
-			Def.Drops.Add({3, 0, 2, 0.85f});
+			Def.bUseCustomBehavior = true;
+			// Drops: stone shell (BlockID 3) and a rare emerald eye crystal (BlockID 13).
+			Def.Drops.Add({3, 1, 2, 1.0f});
+			Def.Drops.Add({13, 1, 1, 0.4f});
 			break;
 
 		case EMobType::Spider:
@@ -236,7 +247,7 @@ struct MINECRAFTDEWISH_API FMobTableRow : public FTableRowBase
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob")
-	EMobType MobType = EMobType::Zombie;
+	EMobType MobType = EMobType::RockElemental;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob")
 	TSubclassOf<AMobCharacter> MobClass;
@@ -249,7 +260,7 @@ struct MINECRAFTDEWISH_API FMobSpawnWeight
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning")
-	EMobType MobType = EMobType::Zombie;
+	EMobType MobType = EMobType::RockElemental;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawning", meta = (ClampMin = "0.0"))
 	float Weight = 1.0f;
@@ -354,7 +365,7 @@ struct MINECRAFTDEWISH_API FMobSpawnCycleRandom
 		}
 		if (TotalWeight <= 0.0f)
 		{
-			return EMobType::Zombie;
+			return EMobType::RockElemental;
 		}
 
 		float Roll = Stream.FRandRange(0.0f, TotalWeight);
@@ -379,7 +390,7 @@ struct MINECRAFTDEWISH_API FMobSpawnCycleRandom
 				return Weights[Index].MobType;
 			}
 		}
-		return EMobType::Zombie;
+		return EMobType::RockElemental;
 	}
 
 	int32 PickGroupSize(const FMobSpawnCategorySettings& Settings)

@@ -13,7 +13,7 @@ class UMobSpawnerSystem;
 struct MINECRAFTDEWISH_API FEntityRecord
 {
 	uint64 EntityId = 0;
-	EMobType MobType = EMobType::Zombie;
+	EMobType MobType = EMobType::RockElemental;
 	FVector Location = FVector::ZeroVector;
 	float Yaw = 0.0f;
 	float Health = 20.0f;

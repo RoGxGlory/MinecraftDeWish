@@ -23,8 +23,8 @@ namespace
 		Settings.MinLightLevel = 0;
 		Settings.MaxLightLevel = 6;
 		Settings.TypeWeights = {
-			{EMobType::Zombie, 40.0f},
-			{EMobType::Skeleton, 25.0f},
+			{EMobType::RockElemental, 40.0f},
+			{EMobType::EyeElemental, 25.0f},
 			{EMobType::Spider, 20.0f},
 			{EMobType::Creeper, 15.0f}
 		};
@@ -77,8 +77,8 @@ void UMobSpawnerSystem::BeginPlay()
 			MobClasses.Add(Type, LoadedClass);
 		}
 	};
-	EnsureMobClass(EMobType::Zombie, TEXT("/Game/Blueprints/Mobs/BP_Mob_Zombie.BP_Mob_Zombie_C"));
-	EnsureMobClass(EMobType::Skeleton, TEXT("/Game/Blueprints/Mobs/BP_Mob_Skeleton.BP_Mob_Skeleton_C"));
+	EnsureMobClass(EMobType::RockElemental, TEXT("/Game/Blueprints/Mobs/BP_Mob_RockElemental.BP_Mob_RockElemental_C"));
+	EnsureMobClass(EMobType::EyeElemental, TEXT("/Game/Blueprints/Mobs/BP_Mob_EyeElemental.BP_Mob_EyeElemental_C"));
 	EnsureMobClass(EMobType::Spider, TEXT("/Game/Blueprints/Mobs/BP_Mob_Spider.BP_Mob_Spider_C"));
 	EnsureMobClass(EMobType::Creeper, TEXT("/Game/Blueprints/Mobs/BP_Mob_Creeper.BP_Mob_Creeper_C"));
 	EnsureMobClass(EMobType::WeepingAngel, TEXT("/Game/Blueprints/Mobs/BP_WeepingAngel.BP_WeepingAngel_C"));
@@ -281,8 +281,9 @@ AMobCharacter* UMobSpawnerSystem::SpawnMobWithYaw(
 		}
 
 		// AutoPossessAI=PlacedInWorld does not cover runtime spawns. Give normal mobs an AI
-		// controller so perception, wandering and chase work; the Angel drives itself.
-		if (Type != EMobType::WeepingAngel && !Mob->GetController())
+		// controller so perception, wandering and chase work; the Angel and the Eye drive
+		// themselves from their native components.
+		if (Type != EMobType::WeepingAngel && Type != EMobType::EyeElemental && !Mob->GetController())
 		{
 			Mob->SpawnDefaultController();
 		}

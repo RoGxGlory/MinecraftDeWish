@@ -21,7 +21,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnMobDied, AMobCharacter*, Mob, AA
 /**
  * AMobCharacter
  *
- * Base character class for all hostile mobs (Zombie, Skeleton, Spider, Creeper).
+ * Base character class for all hostile mobs (Rock Elemental, Eye Elemental, Spider, Creeper).
  * Handles health, damage, death drops, XP orb spawning, sunlight burning,
  * and spider wall climbing.
  */
@@ -42,7 +42,7 @@ public:
 	// ==================== MOB IDENTITY ====================
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Mob")
-	EMobType MobType = EMobType::Zombie;
+	EMobType MobType = EMobType::RockElemental;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Mob")
 	FMobDefinition MobDefinition;
@@ -193,7 +193,7 @@ public:
 
 	/** Initialize this mob with its type definition */
 	UFUNCTION(BlueprintCallable, Category = "Mob")
-	void InitializeMob(EMobType InType, AWorldGenerator* InWorldGen);
+	virtual void InitializeMob(EMobType InType, AWorldGenerator* InWorldGen);
 
 	/** Apply damage to this mob. Environmental sources can bypass armor. */
 	UFUNCTION(BlueprintCallable, Category = "Mob|Health")

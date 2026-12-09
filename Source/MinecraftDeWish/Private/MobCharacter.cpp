@@ -299,14 +299,13 @@ void AMobCharacter::GetMobTexturePaths(EMobType InType, FString& OutBaseColor, F
 
 	switch (InType)
 	{
-	case EMobType::Zombie:
-		FolderName = TEXT("zombie");
-		AssetName = TEXT("zombie");
-		break;
-	case EMobType::Skeleton:
-		FolderName = TEXT("skeleton");
-		AssetName = TEXT("skeleton");
-		break;
+	case EMobType::RockElemental:
+	case EMobType::EyeElemental:
+		// Elementals are static-mesh mobs with their own PBR materials; no Patrix entity sheet.
+		OutBaseColor.Reset();
+		OutNormal.Reset();
+		OutSpecular.Reset();
+		return;
 	case EMobType::Spider:
 		FolderName = TEXT("spider");
 		AssetName = TEXT("spider");
@@ -320,9 +319,10 @@ void AMobCharacter::GetMobTexturePaths(EMobType InType, FString& OutBaseColor, F
 		AssetName = TEXT("weeping_angel");
 		break;
 	default:
-		FolderName = TEXT("zombie");
-		AssetName = TEXT("zombie");
-		break;
+		OutBaseColor.Reset();
+		OutNormal.Reset();
+		OutSpecular.Reset();
+		return;
 	}
 
 	OutBaseColor = FString::Printf(TEXT("/Game/Patrix_Texture_Pack/textures/entity/%s/%s.%s"), *FolderName, *AssetName, *AssetName);
@@ -1084,7 +1084,7 @@ void AMobCharacter::ProcessAttack(float DeltaTime, AActor* Target)
 	}
 	else
 	{
-		// Zombie/Spider melee: damage at contact.
+		// Ground melee (Rock Elemental/Spider): damage at contact.
 		UPlayerVitalSystem* PlayerVitals = Target->FindComponentByClass<UPlayerVitalSystem>();
 		if (PlayerVitals)
 		{

@@ -399,8 +399,8 @@ void UVisualAuditSubsystem::SpawnShowcaseMobs()
 	const FVector Base = Player->GetActorLocation() + Forward * 700.0f + FVector(0, 0, 100.0f);
 
 	const EMobType Types[] = {
-		EMobType::Zombie,
-		EMobType::Skeleton,
+		EMobType::RockElemental,
+		EMobType::EyeElemental,
 		EMobType::Spider,
 		EMobType::Creeper
 	};

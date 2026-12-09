@@ -10,7 +10,7 @@ class USphereComponent;
 /**
  * AMobProjectile
  *
- * Lightweight projectile fired by ranged mobs (Skeleton arrows). Travels in a
+ * Lightweight projectile fired by ranged mobs (legacy arrow path). Travels in a
  * straight line, deals damage to the first pawn it hits, then destroys itself.
  */
 UCLASS(BlueprintType, Blueprintable)

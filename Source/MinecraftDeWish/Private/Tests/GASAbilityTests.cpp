@@ -165,7 +165,7 @@ bool FGASMobDamageTest::RunTest(const FString& Parameters)
 	}
 
 	UAbilitySystemGlobals::Get().InitGlobalData();
-	Mob->InitializeMob(EMobType::Zombie, nullptr);
+	Mob->InitializeMob(EMobType::RockElemental, nullptr);
 
 	UCharacterAttributeSet* Set = Mob->GetCharacterAttributeSet();
 	TestNotNull(TEXT("mob attribute set exists"), Set);
@@ -174,13 +174,13 @@ bool FGASMobDamageTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	TestEqual(TEXT("zombie max health"), Set->GetMaxHealth(), 20.0f, 0.001f);
-	TestEqual(TEXT("zombie armor initialized"), Set->GetArmor(), 2.0f, 0.001f);
-	TestEqual(TEXT("mob starts at full health"), Set->GetHealth(), 20.0f, 0.001f);
+	TestEqual(TEXT("rock elemental max health"), Set->GetMaxHealth(), 40.0f, 0.001f);
+	TestEqual(TEXT("rock elemental armor initialized"), Set->GetArmor(), 4.0f, 0.001f);
+	TestEqual(TEXT("mob starts at full health"), Set->GetHealth(), 40.0f, 0.001f);
 
 	const float Dealt = Mob->ApplyMobDamage(10.0f, nullptr);
-	TestEqual(TEXT("armor mitigates the hit"), Dealt, 9.84f, 0.01f);
-	TestEqual(TEXT("mob health reflects the GAS effect"), Set->GetHealth(), 10.16f, 0.01f);
+	TestEqual(TEXT("armor mitigates the hit"), Dealt, 9.68f, 0.01f);
+	TestEqual(TEXT("mob health reflects the GAS effect"), Set->GetHealth(), 30.32f, 0.01f);
 
 	AActor* DamageSource = World->SpawnActor<AActor>();
 	TestNotNull(TEXT("damage source spawned"), DamageSource);
@@ -492,7 +492,7 @@ bool FPlayerMeleeCombatTest::RunTest(const FString& Parameters)
 	PlayerController->Possess(Player);
 	PlayerController->SetControlRotation(FRotator::ZeroRotator);
 
-	Mob->InitializeMob(EMobType::Zombie, nullptr);
+	Mob->InitializeMob(EMobType::RockElemental, nullptr);
 	UCharacterAttributeSet* Set = Mob->GetCharacterAttributeSet();
 	TestNotNull(TEXT("mob attribute set exists"), Set);
 	if (!Set)
@@ -541,16 +541,16 @@ bool FMobGroundingTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	Mob->InitializeMob(EMobType::Zombie, nullptr);
-	const float ZombieHalfHeight = Capsule->GetScaledCapsuleHalfHeight();
-	TestEqual(TEXT("zombie capsule half height"), ZombieHalfHeight, 90.0f, 0.1f);
-	TestEqual(TEXT("zombie mesh feet align with the capsule bottom"),
-		static_cast<float>(Mesh->GetRelativeLocation().Z), -ZombieHalfHeight, 0.1f);
+	Mob->InitializeMob(EMobType::RockElemental, nullptr);
+	const float RockHalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+	TestEqual(TEXT("base mob capsule half height for the rock type"), RockHalfHeight, 90.0f, 0.1f);
+	TestEqual(TEXT("rock type mesh feet align with the capsule bottom"),
+		static_cast<float>(Mesh->GetRelativeLocation().Z), -RockHalfHeight, 0.1f);
 
 	Mob->InitializeMob(EMobType::Spider, nullptr);
 	const float SpiderHalfHeight = Capsule->GetScaledCapsuleHalfHeight();
-	TestTrue(TEXT("spider capsule is shorter than the zombie"),
-		SpiderHalfHeight < ZombieHalfHeight);
+	TestTrue(TEXT("spider capsule is shorter than the rock type"),
+		SpiderHalfHeight < RockHalfHeight);
 	TestEqual(TEXT("spider mesh feet follow the smaller capsule"),
 		static_cast<float>(Mesh->GetRelativeLocation().Z), -SpiderHalfHeight, 0.1f);
 
