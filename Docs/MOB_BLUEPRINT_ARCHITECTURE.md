@@ -1,10 +1,9 @@
 # Mob Blueprint Architecture (ADR-0009 / ADR-0010)
 
-This document captures the Blueprint-side assets and wiring required to complete
-the mob overhaul. C++ changes (bCanEverTick=false, timer-based updates, anim
-state exposure, TSubclassOf spawner, FMobTableRow) are already in
-`Source/MinecraftDeWish`. The assets below must be created in the Unreal Editor
-(no Unreal MCP server is available, so they cannot be generated headlessly).
+This document captures the Blueprint-side assets and wiring required for the mob overhaul.
+C++ changes (bCanEverTick=false, timer-based updates, anim state exposure, TSubclassOf
+spawner, FMobTableRow, static-mesh Elementals) live in `Source/MinecraftDeWish`. The
+Elemental assets are now authored; the remaining checklist items are runtime verification.
 
 ## 0. Blender source (already produced)
 
@@ -86,23 +85,57 @@ Expose tunables via `EditAnywhere` (already C++): Health etc. are set by
 
 The Blender mob exports face **+Y** while Unreal characters move along **+X**. `AMobCharacter`
 applies `MeshYawOffsetDegrees` (default `-90`) to the inherited skeletal mesh in its constructor,
-`BeginPlay`, and `InitializeMob`. `BP_Mob_Base` and its four classic children (Zombie, Skeleton,
-Spider, Creeper) therefore inherit a correct facing without per-asset rotation hacks; the mesh is
-also offset to `-CapsuleHalfHeight` so its feet align with the capsule bottom. `BP_WeepingAngel` is
-an additional direct child with its own static pose meshes.
+`BeginPlay`, and `InitializeMob`. `BP_Mob_Base` and its Spider/Creeper children therefore
+inherit a correct facing without per-asset rotation hacks; the mesh is also offset to
+`-CapsuleHalfHeight` so its feet align with the capsule bottom. `BP_WeepingAngel` is an
+additional direct child with its own static pose meshes. The Elemental mobs are direct
+children of dedicated static-mesh C++ classes (see section 4).
 
-## 4. BP_Mob_Zombie and BP_Mob_Skeleton
+## 4. Elemental mob Blueprints (implemented 2026-12-09)
 
-Create `Content/Blueprints/Mobs/BP_Mob_Zombie` (parent: `BP_Mob_Base`):
-- Class Defaults: `MobType = Zombie`.
-- Material instance: `MI_Mob_Zombie` (base `M_Mob_Base`, tinted sick green).
+The Zombie and Skeleton are replaced on the natural-spawn ecology by two static-mesh
+Elementals. Both Blueprints are **direct children of their C++ class** (not `BP_Mob_Base`),
+because they do not use the shared humanoid skeleton or `ABP_Mob_Base`.
 
-Create `Content/Blueprints/Mobs/BP_Mob_Skeleton` (parent: `BP_Mob_Base`):
-- Class Defaults: `MobType = Skeleton`.
-- Material instance: `MI_Mob_Skeleton` (bone-white).
+### 4.1 BP_Mob_RockElemental
 
-Spider and Creeper get their own skeletons/ABPs later (separate skeleton per
-ADR-0010).
+- Asset: `Content/Blueprints/Mobs/BP_Mob_RockElemental` (parent: `ARockElementalCharacter`).
+- Class defaults: `MobType = RockElemental`.
+- The inherited `Mesh` (skeletal) is hidden and collision-disabled in C++.
+- Visible body: `RockBody` static mesh component, mesh
+  `/Game/Characters/Mobs/Elementals/SM_RockElemental`, yaw `-90`, aligned to the capsule
+  bottom, box collision on the asset but **NoCollision** on the component (capsule handles it).
+- Capsule: 100 cm half-height / 55 cm radius, set in `InitializeMob`.
+- Blackboard behavior: the generic goal scheduler (`bUseCustomBehavior = false`) handles
+  wander, chase and contact attacks.
+
+### 4.2 BP_Mob_EyeElemental
+
+- Asset: `Content/Blueprints/Mobs/BP_Mob_EyeElemental` (parent: `AEyeElementalCharacter`).
+- Class defaults: `MobType = EyeElemental`.
+- The inherited `Mesh` is hidden and collision-disabled in C++.
+- Components: `VisualRoot` scene root; `EyeBody` static mesh
+  `/Game/Characters/Mobs/Elementals/SM_EyeElemental`; eight `StonePivot_0..7` scene
+  components at the eye center, each with an `OrbitStone_0..7` static mesh child
+  (`SM_EyeElemental_Stone_A..H`) offset by `-EyeModelHeight` so its authored eye-center point
+  lands on the pivot; `EyeLight` pink point light.
+- Movement: `MOVE_Flying`, zero gravity, `MaxFlySpeed = MobDefinition.MoveSpeed` (140 cm/s).
+  It hovers above the capsule bottom and keeps 7–15 m from the player.
+- Attack: custom charge → fire → recovery state machine in `AEyeElementalCharacter`; the
+  laser damage is applied by the character, the `AEyeElementalBeam` actor is cosmetic.
+- Tuning lives on the C++ defaults and is editable in the Blueprint: orbit speeds, heights,
+  bob, tilt, charge/fire/recovery durations, damage interval, beam radii, eye light colors.
+- The graphic assets are `M_EyeLaser_Core`, `M_EyeLaser_Glow` (both in
+  `Content/Characters/Mobs/Elementals/Materials`), the impact crackle
+  `/Game/ThirdPerson/VFX/NS_LightningStatic`, and the full Fab
+  **RocketThrusterExhaustFX** `NS_RocketExhaust_Violet` system for the charge/muzzle plasma.
+  A lightweight `NS_EyeLaserPlasma` (NE_EnergyCore, 30 particles/s) is kept in
+  `Content/Characters/Mobs/Elementals/VFX` as a fallback.
+
+> Legacy `BP_Mob_Zombie` / `BP_Mob_Skeleton` assets remain on disk for history but are no
+> longer in the natural spawn weights or `DT_Mobs`. Do not use them for new content.
+
+Spider and Creeper get their own skeletons/ABPs separately (ADR-0010).
 
 ## 4.1 BP_WeepingAngel (implemented 2026-12-08)
 
@@ -145,28 +178,32 @@ an AIController Blueprint is required.
 ## 6. DT_Mobs DataTable
 
 Create `Content/Data/DT_Mobs` (row struct = `FMobTableRow`):
-- Row Zombie: MobType=Zombie, MobClass=BP_Mob_Zombie.
-- Row Skeleton: MobType=Skeleton, MobClass=BP_Mob_Skeleton.
-- Row Spider: MobType=Spider, MobClass=BP_Mob_Spider (future).
-- Row Creeper: MobType=Creeper, MobClass=BP_Mob_Creeper (future).
+- Row RockElemental: MobType=RockElemental, MobClass=BP_Mob_RockElemental.
+- Row EyeElemental: MobType=EyeElemental, MobClass=BP_Mob_EyeElemental.
+- Row Spider: MobType=Spider, MobClass=BP_Mob_Spider.
+- Row Creeper: MobType=Creeper, MobClass=BP_Mob_Creeper.
 
 Assign `DT_Mobs` to `UMobSpawnerSystem.MobDataTable` (or populate `MobClasses`
 map directly). The spawner resolves `TSubclassOf<AMobCharacter>` from this data.
 
 ## 7. MobSpawnerSystem wiring
 
-In the WorldGenerator Blueprint/instance defaults:
-- `MobClasses` map: Zombie->BP_Mob_Zombie, Skeleton->BP_Mob_Skeleton, etc.
+- Default `MobClasses` map (populated in `UMobSpawnerSystem::BeginPlay`):
+  RockElemental -> `BP_Mob_RockElemental`, EyeElemental -> `BP_Mob_EyeElemental`,
+  Spider -> `BP_Mob_Spider`, Creeper -> `BP_Mob_Creeper`,
+  WeepingAngel -> `BP_WeepingAngel`.
+- Default monster weights: RockElemental 40, EyeElemental 25, Spider 20, Creeper 15.
 - (Optional) `MobDataTable` = DT_Mobs.
 
 ## 8. Verification checklist
 
-- [ ] SK_Mob_Base imports with 7 bones, rigid weights.
-- [ ] ABP_Mob_Base compiles with Speed/bIsFalling/AIState.
-- [ ] BP_Mob_Base spawns in PIE, mesh visible, animates.
-- [ ] BP_Mob_Zombie and BP_Mob_Skeleton spawn via spawner.
-- [ ] StateTree drives patrol/chase/attack (no C++ Tick).
+- [x] SK_Mob_Base imports with 7 bones, rigid weights.
+- [x] ABP_Mob_Base compiles with Speed/bIsFalling/AIState.
+- [x] BP_Mob_Base spawns in PIE, mesh visible, animates.
+- [ ] BP_Mob_RockElemental and BP_Mob_EyeElemental spawn via spawner.
+- [ ] Eye Elemental hovers, orbits its eight stones asynchronously, and fires the laser.
+- [ ] StateTree drives patrol/chase/attack (no C++ Tick for generic mobs).
 - [ ] `stat game` shows mob cost within budget at 20+ mobs.
 - [ ] No Blueprint graph exceeds 20 nodes per function.
-- [ ] Nanite OFF on mob mesh; 3 LODs present.
-- [ ] Textures 128x128, Nearest filter, mipmaps ON.
+- [ ] Nanite OFF on mob meshes; LODs present (Rock 4, Eye body 4, stones 2).
+- [ ] Textures 128x128, Nearest filter, mipmaps ON (skeletal mobs).

@@ -1,8 +1,11 @@
 # GDD — Mob: Skeleton
 
+> **Superseded 2026-12-09.** The Skeleton is no longer part of the natural-spawn ecology.
+> Its replacement is the Eye Elemental: `design/gdd/mob-eye-elemental.md`.
+
 | Field | Value |
 |---|---|
-| Status | Draft (2026-11-11) |
+| Status | Superseded (2026-12-09) |
 | System owner | game-designer / ai-programmer |
 | Related | `Docs/MOB_REGISTRY.md`, `Docs/SYSTEMS_REFERENCE.md` §10–11, `design/gdd/items.md` §3.7, `design/gdd/weather-system.md` §3.4, `design/art/art-direction.md` §5 |
 | Source of truth for code | `AMobCharacter`, `UMobSpawnerSystem`, `EMobType::Skeleton` |

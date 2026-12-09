@@ -78,13 +78,14 @@ Mobs are creatures of the world (flesh, bone, chitin); the Angel is stone.
 
 | Mob | Visual read |
 |---|---|
-| Zombie | Torn work clothes, exposed ribs, dislocated jaw. Slow, hunched. |
-| Skeleton | Stained, broken bones; half-dressed (police uniform?). |
+| Rock Elemental | Jagged boulder golem; layered stone plates, moss in the cracks, heavy silhouette. No clothes, no skin. |
+| Eye Elemental | Giant vertical eyeball; eight stone shard clusters orbit it asynchronously; magenta inner light for the laser telegraph. |
 | Spider | Low and wide, 8 articulated legs, chitin plates, tufts. Must read as a shape at night. |
 | Creeper | The only organic form among voxels: swollen, moss-covered. Explosion tell = swelling + sodium cracks from within. No face. |
 
-One shared humanoid rig (`SK_Mob_Base`, 6 bones, rigid weights) covers Zombie +
-Skeleton. Spider gets its own skeleton.
+The shared humanoid rig (`SK_Mob_Base`) covers Spider/Creeper/legacy assets. The Elementals
+are static-mesh mobs (30k tris, 2K PBR, 4 LODs for Rock/Eye body, 2 LODs per stone cluster) in
+`/Game/Characters/Mobs/Elementals`. Their laser materials are unlit emissive magenta/white.
 
 ## 6. The Angel — the contrast is the mechanic
 

@@ -1,6 +1,6 @@
 # Hostile Mob Registry — MinecraftDeWish
 
-This document defines hostile creature statistics, artificial intelligence state machines, special traits, loot tables, and Patrix PBR entity textures.
+This document defines hostile creature statistics, artificial intelligence state machines, special traits, loot tables, and visual asset conventions. The Rock and Eye Elementals use PBR static meshes from `/Game/Characters/Mobs/Elementals`; the remaining mobs use the Patrix PBR entity textures.
 
 All hostile stats are seeded into the shared GAS `UCharacterAttributeSet` (ADR-0023). Health, armor, attack power, stamina, and movement speed are runtime GAS attributes; the values below are the `FMobDefinition` defaults. Damage and healing are instant `UGameplayEffect`s, and armor uses the zero-toughness Minecraft mitigation formula. Non-lethal hits apply knockback and record the attacker as the mob's target, so mobs retaliate.
 
@@ -14,19 +14,21 @@ feature. The table below records what the code actually drops today.
 
 | Mob | Intended drop | Actual drop (block ID) | Status |
 |---|---|---|---|
-| Zombie | Rotten flesh | `BlockID 1` (Dirt) | Placeholder |
-| Zombie (rare) | Iron | `BlockID 7` (Iron Ore) | Placeholder |
-| Skeleton | Bone, Arrow | `BlockID 1` (Dirt) | Placeholder |
+| Rock Elemental | Cobblestone shards | `BlockID 3` (Cobblestone) | Placeholder |
+| Rock Elemental (rare) | Iron core | `BlockID 7` (Iron Ore) | Placeholder |
+| Eye Elemental | Stone shell | `BlockID 3` (Cobblestone) | Placeholder |
+| Eye Elemental (rare) | Eye crystal | `BlockID 13` (Emerald Ore) | Placeholder |
 | Spider | String, Spider Eye | `BlockID 17` (Leaves) | Placeholder — Spider Eye has no block at all |
 
 ---
 
 ## Natural spawning
 
-The four classic hostile types (Zombie, Skeleton, Spider, Creeper) are
-`EMobSpawnCategory::Monster`. The Weeping Angel is a separate horror predator with its own
-component and is not part of this generic Monster table. Default category rules live in
-`design/gdd/natural-spawning.md`:
+The four classic hostile slots are now filled by two Elemental constructs and the
+Spider/Creeper. `RockElemental` replaces the Zombie and `EyeElemental` replaces the
+Skeleton; both use static meshes instead of the Patrix skeletal-mesh pipeline. The Weeping
+Angel is a separate horror predator with its own component and is not part of this generic
+Monster table. Default category rules live in `design/gdd/natural-spawning.md`:
 
 | Knob | Default |
 |---|---:|
@@ -37,7 +39,7 @@ component and is not part of this generic Monster table. Default category rules 
 | Group size | 1 (solo distribution) |
 | Despawn | 128 blocks hard; 32 blocks + 30 s idle soft |
 | Light band | 0–6 |
-| Weights | Zombie 40, Skeleton 25, Spider 20, Creeper 15 |
+| Weights | Rock Elemental 40, Eye Elemental 25, Spider 20, Creeper 15 |
 
 Natural spawning is deterministic from world seed, simulation tick, cycle index, and player
 index. Angels and POI-specific populations are not part of this table.
@@ -46,46 +48,83 @@ index. Angels and POI-specific populations are not part of this table.
 
 ## Mob Roster
 
-### 1. Zombie (`EMobType::Zombie`)
-The classic undead melee aggressor.
-- **Health**: 20.0 HP (10 hearts)
-- **Armor**: 2.0 points (GAS)
-- **Attack Damage**: 3.0 HP (1.5 hearts)
-- **Movement Speed**: 230.0 cm/s
+### 1. Rock Elemental (`EMobType::RockElemental`)
+Heavy boulder construct, replacement for the Zombie. Slow but armored; it closes distance
+and delivers crushing contact hits.
+
+- **C++ class**: `ARockElementalCharacter` (`Source/MinecraftDeWish/Public/RockElementalCharacter.h`)
+- **Visual**: `/Game/Characters/Mobs/Elementals/SM_RockElemental` — 30k tris, 4 LODs,
+  box collision on the asset; runtime collision is the character capsule.
+- **Health**: 40.0 HP (20 hearts)
+- **Armor**: 4.0 points (GAS)
+- **Attack Damage**: 5.0 HP (2.5 hearts)
+- **Movement Speed**: 110.0 cm/s
 - **Detection Range**: 16.0 meters (1600 cm)
-- **Attack Range**: 1.5 meters (150 cm)
-- **Attack Cooldown**: 1.0 second
-- **Patrix PBR Textures**:
-  - Base Color: `/Game/Patrix_Texture_Pack/textures/entity/zombie/zombie.zombie`
-  - Normal Map: `/Game/Patrix_Texture_Pack/textures/entity/zombie/zombie_n.zombie_n`
-  - Specular Map: `/Game/Patrix_Texture_Pack/textures/entity/zombie/zombie_s.zombie_s`
+- **Attack Range**: 1.9 meters (190 cm)
+- **Attack Cooldown**: 2.0 seconds
+- **Capsule**: Half-Height 100 cm, Radius 55 cm (set by `InitializeMob`)
 - **Special Behaviors**:
-  - `bBurnsInSunlight = true`: under open sky during daytime, a GAS burning DOT deals 1 HP/s; the effect is removed in shade, rain, or at night.
+  - `bBurnsInSunlight = false`: elemental stone does not ignite in daylight.
+  - `bUseCustomBehavior = false`: uses the generic goal scheduler for wander, chase and
+    contact attacks; no per-frame tick.
+  - The inherited skeletal mesh stays hidden; the boulder is a static mesh component aligned
+    to the capsule bottom (`RockMesh`).
 - **Loot Table** (block proxies — see the note above):
-  - `BlockID 1` (Dirt) stands in for Rotten Flesh: 1–2 items (100% chance)
-  - `BlockID 7` (Iron Ore): 1 item (5% rare chance)
-- **Experience Drop**: 5 XP
+  - `BlockID 3` (Cobblestone): 2–4 items (100% chance)
+  - `BlockID 7` (Iron Ore): 1 item (15% rare chance)
+- **Experience Drop**: 8 XP
 
 ---
 
-### 2. Skeleton (`EMobType::Skeleton`)
-Ranged undead marksman.
-- **Health**: 20.0 HP (10 hearts)
-- **Armor**: 0.0 points (GAS)
-- **Attack Damage**: 4.0 HP (2.0 hearts)
-- **Movement Speed**: 250.0 cm/s
-- **Detection Range**: 40.0 meters (4000 cm)
-- **Attack Range**: 15.0 meters (1500 cm)
-- **Attack Cooldown**: 2.0 seconds
-- **Patrix PBR Textures**:
-  - Base Color: `/Game/Patrix_Texture_Pack/textures/entity/skeleton/skeleton.skeleton`
-  - Normal Map: `/Game/Patrix_Texture_Pack/textures/entity/skeleton/skeleton_n.skeleton_n`
-  - Specular Map: `/Game/Patrix_Texture_Pack/textures/entity/skeleton/skeleton_s.skeleton_s`
+### 2. Eye Elemental (`EMobType::EyeElemental`)
+Floating eyeball surrounded by eight independently orbiting stone clusters. Replacement for
+the Skeleton: a long-range artillery caster instead of an arrow shooter.
+
+- **C++ class**: `AEyeElementalCharacter` (`Source/MinecraftDeWish/Public/EyeElementalCharacter.h`)
+- **Visuals**: `/Game/Characters/Mobs/Elementals/SM_EyeElemental` (body + eye, 30k tris,
+  4 LODs) plus eight `SM_EyeElemental_Stone_A..H` clusters (2 LODs each).
+- **Health**: 30.0 HP (15 hearts)
+- **Armor**: 2.0 points (GAS)
+- **Laser Damage**: 3.0 HP per damage tick, one tick every 0.3 s
+- **Movement Speed**: 140.0 cm/s flying drift
+- **Detection Range**: 32.0 meters (3200 cm)
+- **Laser Range**: 24.0 meters (2400 cm)
+- **Attack Cooldown**: 2.6 s recovery after a beam
+- **Hover**: body floats 55 cm above the capsule bottom; eye center is 95 cm above the body
+  origin; the whole visual root bobs ±6 cm at 0.42 Hz with a slow lateral sway.
+- **Stone orbit** (`FEyeStoneOrbitSettings`, one entry per stone):
+  - Yaw speeds between −23 and +21 °/s, alternating directions.
+  - Vertical bands from −8 to +8 cm and independent bob (4.0–7.0 cm, 0.32–0.74 Hz).
+  - Independent tilt wobble (3.0–6.3°, 0.22–0.47 Hz) and phase offsets.
+  - Pivots sit at the eye center; stone meshes are offset by the authored 95 cm eye height so
+    rotating a pivot orbits the cluster around the eyeball.
+- **Laser attack** (server-authoritative):
+  1. **Charge** — 1.15 s telegraph; the eye light ramps from 4,500 to 70,000 intensity and
+     the body pulses.
+  2. **Fire** — 1.35 s beam; a line trace from the eye socket to the player's chest stops the
+     beam on the first blocker and applies 3.0 damage every 0.3 s while the target stays
+     visible (about 15 damage for a full beam).
+  3. **Recovery** — 2.6 s cooldown; losing line of sight during the charge cancels the shot
+     and costs a shorter 1.2 s recovery.
+- **Beam visuals** (`AEyeElementalBeam`):
+  - White-hot core cylinder + magenta translucent plasma sheath
+    (`M_EyeLaser_Core`, `M_EyeLaser_Glow`).
+  - Muzzle and impact flare spheres, 9,000 / 45,000 intensity pink point lights, and an
+    `NS_LightningStatic` impact crackle.
+  - Charge/muzzle plasma: the full Fab **RocketThrusterExhaustFX**
+    `NS_RocketExhaust_Violet` system, active for the last 55% of the charge and the first
+    0.3 s of the shot. It is heavy (~2,300 particles/s plus its light renderer), so it is
+    time-boxed. A lightweight `NS_EyeLaserPlasma` variant (NE_EnergyCore, 30 particles/s) is
+    kept in `Content/Characters/Mobs/Elementals/VFX` as a fallback.
 - **Special Behaviors**:
-  - `bBurnsInSunlight = true`: Ignites in daylight when exposed to sky.
+  - `bBurnsInSunlight = false`, `bUseCustomBehavior = true`, `bIsRanged = true`.
+  - Keeps 7–15 m from the player, slowly strafing; drifts toward a target beyond 15 m.
+  - The beam actor is cosmetic; damage is owned by the elemental so the visuals cannot
+    become an authority hole.
 - **Loot Table** (block proxies — see the note above):
-  - `BlockID 1` (Dirt) stands in for Bone / Arrow: 1–2 items (100% chance)
-- **Experience Drop**: 5 XP
+  - `BlockID 3` (Cobblestone): 1–2 items (100% chance)
+  - `BlockID 13` (Emerald Ore): 1 item (40% chance, stands in for the eye crystal)
+- **Experience Drop**: 12 XP
 
 ---
 
@@ -159,6 +198,10 @@ Silent ambush stalker that self-detonates near players.
 
 ## AI State Machine Flowchart
 
+The flow below applies to the generic scheduler used by the Rock Elemental, Spider and
+Creeper. The Eye Elemental bypasses it (`bUseCustomBehavior = true`) and runs its own
+hover / orbit / charge / fire / recovery state machine in `AEyeElementalCharacter`.
+
 ```
                  ┌──────────────┐
                  │     Idle     │
@@ -187,9 +230,11 @@ Silent ambush stalker that self-detonates near players.
 
 ## C++ Texture Helper API
 
-Query mob PBR paths dynamically via Blueprint or C++:
+Query the Patrix skeletal-mob PBR paths dynamically via Blueprint or C++. Elementals are
+static-mesh mobs: the helper returns empty strings for them and their materials live on the
+static mesh assets.
 
 ```cpp
 FString BaseColor, Normal, Specular;
-AMobCharacter::GetMobTexturePaths(EMobType::Zombie, BaseColor, Normal, Specular);
+AMobCharacter::GetMobTexturePaths(EMobType::Spider, BaseColor, Normal, Specular);
 ```

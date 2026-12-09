@@ -406,6 +406,29 @@ and a native behavior component. It does not use the generic mob goal scheduler.
 - **Asset**: `Content/Blueprints/Mobs/BP_WeepingAngel.uasset`.
 - **Tests**: `MinecraftDeWish.Angel.ObservationRules`, `MinecraftDeWish.Angel.Definition`.
 
+### 10.2 Elemental mobs (`ARockElementalCharacter`, `AEyeElementalCharacter`)
+
+Static-mesh replacements for the Zombie and Skeleton, added 2026-12-09. Both hide the inherited
+skeletal mesh and are direct children of `AMobCharacter`.
+
+- **Rock Elemental**: `SM_RockElemental` boulder on `RockBody`; 40 HP, 4 armor, 5 damage,
+  110 cm/s, 1.9 m contact range, 2.0 s cooldown; generic scheduler, no per-frame tick. Capsule
+  100/55. Drops cobblestone (2–4, always) and iron ore (1, 15%). 8 XP.
+- **Eye Elemental**: `SM_EyeElemental` eye + eight `SM_EyeElemental_Stone_A..H` clusters. Hovers
+  55 cm above the capsule bottom, bobs and sways, and orbits each stone cluster with independent
+  yaw speed, height band, bob, tilt and phase (`FEyeStoneOrbitSettings`). Flying drift keeps
+  7–15 m from the player. Custom attack state machine: 1.15 s charge → 1.35 s laser (3 damage
+  every 0.3 s, 24 m range, line-of-sight blocked) → 2.6 s recovery. 30 HP, 2 armor, 32 m
+  detection, 12 XP. Drops cobblestone (1–2) and emerald ore (1, 40%).
+- **Beam actor**: `AEyeElementalBeam` draws the core/glow cylinders, muzzle/impact flares, pink
+  point lights, and an `NS_LightningStatic` impact crackle. The eye charge/muzzle uses the full
+  Fab **RocketThrusterExhaustFX** `NS_RocketExhaust_Violet` system, time-boxed to the charge and
+  the first 0.3 s of the shot because of its particle and light cost. A lightweight
+  `NS_EyeLaserPlasma` variant is kept as a fallback. Damage remains on the elemental.
+- **Placement**: `MobSpawnerSystem` default weights are Rock 40 / Eye 25 / Spider 20 / Creeper 15,
+  with class paths `BP_Mob_RockElemental` and `BP_Mob_EyeElemental`.
+- **Tests**: `MinecraftDeWish.Mobs.ElementalDefinitions`, `MinecraftDeWish.Mobs.EyeStoneOrbit`.
+
 ### 11. `AMobCharacter` (`ACharacter`)
 Autonomous hostile creature pawn.
 
@@ -413,15 +436,17 @@ Autonomous hostile creature pawn.
 > AI/spider-climb/anim-state run on a 10 Hz timer. Behavior decisions are
 > intended to move to a StateTree (`ST_Mob_Behavior`) via an AIController.
 
-- **Mob Types**: `Zombie`, `Skeleton`, `Spider`, `Creeper`, `WeepingAngel`.
+- **Mob Types**: `RockElemental`, `EyeElemental`, `Spider`, `Creeper`, `WeepingAngel`.
+- **Elemental replacements**: `RockElemental` (value 0) replaces the Zombie and `EyeElemental`
+  (value 1) replaces the Skeleton; numeric enum values are preserved for existing records.
 - **GAS**: implements `IAbilitySystemInterface`; owns an `AbilitySystemComponent` and the shared
   `UCharacterAttributeSet`. `FMobDefinition` seeds health, stamina, armor, attack power, and move
   speed. Damage/healing use the instant GAS effects; sunlight, burning, and poison use periodic
   effects. `ApplyMobDamage(Damage, Source, bIgnoreArmor)` is the single damage entry point.
 - **Combat**: non-lethal damage applies knockback (`LastKnockbackVelocity`, 400 cm/s horizontal +
   200 cm/s vertical) and records the attacker in `FMobMemoryBank`, so the mob retaliates. Melee
-  attacks damage the player and knock them back; arrows do the same at lower strength. Spiders
-  apply a 4 s poison (1 damage/s, cannot kill).
+  attacks damage the player and knock them back; the Eye Elemental laser applies damage in ticks
+  at range. Spiders apply a 4 s poison (1 damage/s, cannot kill).
 - **Grounding**: the skeletal mesh pivot is at the feet, so the mesh is offset to
   `-CapsuleHalfHeight` (including component scale) in the constructor, `BeginPlay`, and
   `InitializeMob`. The spawner only uses chunks with `EntityTicking | CollisionActive`, requires a

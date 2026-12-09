@@ -69,7 +69,7 @@ Non-spawnable floors: air, leaves, torch, glass, fence, fence door, door, bedroc
 ### Type selection
 
 - Category `TypeWeights` is a weighted table. Zero or negative weights are ignored.
-- A category with no positive weight falls back to Zombie.
+- A category with no positive weight falls back to the Rock Elemental.
 - The selected type is resolved through `MobClasses`/`DT_Mobs`; missing classes fall back to the
   base `AMobCharacter` initialized with the selected type.
 
@@ -106,7 +106,7 @@ a torch within `TorchLightRadius`.
 
 - **Unloaded column:** rejected; spawning never falls back to predicted height.
 - **Chunk unloads mid-cycle:** `GetVoxelAt` fails, so that candidate is skipped.
-- **No positive weights:** Zombie fallback prevents a silent no-spawn category.
+- **No positive weights:** Rock Elemental fallback prevents a silent no-spawn category.
 - **Missing Blueprint class:** base mob spawns with the selected type definition.
 - **Weather multiplier zero:** zero attempts; the cycle index and seed still advance.
 - **Cap reached inside a group:** the remaining group members are skipped.
@@ -144,7 +144,7 @@ a torch within `TorchLightRadius`.
 | `Category.SpawnAttemptsPerCycle` | 6 | Before weather multiplier |
 | `Category.GroupSizeMin/Max` | 1 / 1 | Solo distribution |
 | `Category.Min/MaxLightLevel` | 0 / 6 | Darkness band |
-| `TypeWeights` | 40/25/20/15 | Zombie/Skeleton/Spider/Creeper |
+| `TypeWeights` | 40/25/20/15 | Rock Elemental / Eye Elemental / Spider / Creeper |
 
 ## Divergences From Minecraft
 
