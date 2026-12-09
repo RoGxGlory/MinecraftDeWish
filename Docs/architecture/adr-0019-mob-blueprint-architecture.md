@@ -240,7 +240,7 @@ AMobCharacter (C++)
   as the common denominator; variants are additive.
 - **UE 5.8 API drift**: `UStateTreeAIComponent`/perception APIs may differ
   from the 5.7 reference. Mitigation: verify against installed engine source
-  (`F:\Developpement\UE_5.8\Engine\Source`) before shipping.
+  (`D:\Developpement\UE_5.8\Engine\Source`) before shipping.
 
 ## Performance Implications
 

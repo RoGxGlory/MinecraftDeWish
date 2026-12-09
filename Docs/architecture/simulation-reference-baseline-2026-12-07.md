@@ -21,8 +21,8 @@ frame time; it does not yet prove scheduler cost isolation or per-instance timer
 ## Command
 
 ```powershell
-& 'F:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' `
-  'F:\Dev\MinecraftDeWish\MinecraftDeWish.uproject' `
+& 'D:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' `
+  'D:\Developpement\MinecraftDeWish\MinecraftDeWish.uproject' `
   -game '/Game/FirstPerson/Lvl_FirstPersonTest' `
   -windowed -resx=1280 -resy=720 -NoSplash -NoSound -Unattended -NoPause `
   -stdout -log -SimReference=stationary-120:120 -SimReferenceQuit
@@ -81,8 +81,8 @@ Day/night and player vitals now have a scheduler-owned path, guarded by runtime 
 The default remains legacy (`0`) until per-instance state equivalence is automated.
 
 ```powershell
-& 'F:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' `
-  'F:\Dev\MinecraftDeWish\MinecraftDeWish.uproject' `
+& 'D:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' `
+  'D:\Developpement\MinecraftDeWish\MinecraftDeWish.uproject' `
   -game '/Game/FirstPerson/Lvl_FirstPersonTest' `
   -windowed -resx=1280 -resy=720 -NoSplash -NoSound -Unattended -NoPause `
   -stdout -log -ExecCmds="mdw.Sim.MigrateAll 1" `

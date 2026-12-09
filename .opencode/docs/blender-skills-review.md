@@ -2,7 +2,7 @@
 
 **Source:** `github.com/arjun988/blender-skills` (MIT)
 **Commit:** `904f095` (2026-11-06)
-**Installed:** 2026-11-22 → `F:\Dev\MinecraftDeWish\.opencode\skills\`
+**Installed:** 2026-11-22 → `D:\Developpement\MinecraftDeWish\.opencode\skills\`
 **Inventory:** 95 skill directories, 94 `SKILL.md`, plus a shared `references/` folder with 9 documents.
 **Licence:** copied to `.opencode/skills/LICENSE-blender-skills-MIT.txt`
 

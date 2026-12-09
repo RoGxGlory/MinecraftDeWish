@@ -381,6 +381,8 @@ Proven behavior to retain:
 - Placement rule, heightmap type, reason, collision, obstruction, biome, and structure are all
   validated before spawn.
 - Mobs spawn in groups with bounded cluster size and local wandering of candidate positions.
+  **Project divergence:** LAMPLIGHTER defaults to solo spawns (group size 1) distributed around
+  the player; group spawning remains configurable for future ecology.
 - Persistent mobs are excluded from natural-cap and despawn accounting.
 - Candidate chunks are selected from simulation-active regions, not arbitrary predicted terrain.
 

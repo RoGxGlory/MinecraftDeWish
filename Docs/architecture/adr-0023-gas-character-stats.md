@@ -155,7 +155,7 @@ Blueprint was rejected: it is unnecessary content surgery for the same result.
 - `MinecraftDeWish.Combat.MobGrounding` verifies the mesh feet track the scaled capsule bottom for
   zombie and spider capsules.
 - `MinecraftDeWish.GAS.PlayerVitalsThroughBlueprint` also verifies kill and respawn restoration.
-- Full `MinecraftDeWish.*` suite: **50/50 Success**; editor build succeeded.
+- Full `MinecraftDeWish.*` suite: **51/51 Success** (2026-12-09, after soft despawn); editor build succeeded.
 - Runtime PIE checks on `Lvl_FirstPersonTest`:
   - mob mesh relative Z tracks the scaled capsule bottom (zombie -90, spider -60);
   - injected `IA_Break` tap and 0.8 s hold damage a zombie (20 → 17.06) and apply knockback;

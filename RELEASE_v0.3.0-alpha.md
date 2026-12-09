@@ -1,5 +1,10 @@
 # 🎮 MinecraftDeWish — v0.3.0-alpha Pre-Release
 
+> **Historical release notes (2026-11-15).** The current development build supersedes this
+> document: it adds GAS combat, entity records, soft despawn, solo spawn distribution, Celestial
+> Vault sky, and 51 automation tests. For the current plan see `production/ROADMAP.md` and
+> `production/BACKLOG.md`.
+
 
 
 > **The Lamplighter, Horror Art & Block Cracking Update**

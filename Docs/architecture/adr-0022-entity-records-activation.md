@@ -86,7 +86,7 @@ The chunk-domain package now exposes `EntityTicking`, so the world can distingui
   active mapping, and pre-assigned id preservation.
 - `MinecraftDeWish.Entities.RecordPersistence` round-trips a record through the versioned
   `Entities.dat` file and verifies the next id.
-- Full automation suite passes after the change (**41/41**).
+- Full automation suite passes after the change (**41/41 at the time**; **51/51** after ADR-0025 and the later combat/spawn work).
 - Save/load path is versioned and bounded; a world-level save/reload test remains to be added.
 - Runtime PIE validation of a mob walking out of `EntityTicking`, disappearing, and returning as
   the same record remains pending.

@@ -33,7 +33,7 @@ Format: `adr-NNNN-short-slug.md`, four-digit, never renumbered. An ADR is immuta
 | [0021](adr-0021-weeping-angel-component.md) | Weeping Angel behavior component | Accepted | 2026-12-08 |
 | [0022](adr-0022-entity-records-activation.md) | Entity records and chunk activation | Accepted | 2026-12-08 |
 | [0023](adr-0023-gas-character-stats.md) | GAS-based character stats and damage | Accepted | 2026-12-08 |
-| [0024](adr-0024-celestial-vault-sky.md) | Celestial Vault as the sky and time-of-day authority | Proposed | 2026-12-07 |
+| [0024](adr-0024-celestial-vault-sky.md) | Celestial Vault as the sky and time-of-day authority | Accepted | 2026-12-07 |
 | [0025](adr-0025-mob-persistence-soft-despawn.md) | Mob persistence and Minecraft-style soft despawn | Accepted | 2026-12-08 |
 
 > ADR-0024 is the Celestial Vault decision. It was originally written with the duplicate number
@@ -44,6 +44,10 @@ Format: `adr-NNNN-short-slug.md`, four-digit, never renumbered. An ADR is immuta
 | Document | Purpose |
 | --- | --- |
 | [voxel-performance-plan.md](voxel-performance-plan.md) | Diagnosis, target architecture, lots and budgets for the voxel streaming rewrite |
+| [minecraft-gap-register.md](minecraft-gap-register.md) | Dependency-ordered Minecraft system gaps, statuses, and non-ports |
+| [minecraft-reference-porting-plan.md](minecraft-reference-porting-plan.md) | Workstreams, migration order, and exit criteria |
+| [../../production/ROADMAP.md](../../production/ROADMAP.md) | Product phases, milestones, gates, and next sprints |
+| [../../production/BACKLOG.md](../../production/BACKLOG.md) | Prioritized, executable work list |
 
 ## Planned ADRs
 

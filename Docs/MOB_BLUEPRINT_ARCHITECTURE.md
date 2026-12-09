@@ -86,8 +86,10 @@ Expose tunables via `EditAnywhere` (already C++): Health etc. are set by
 
 The Blender mob exports face **+Y** while Unreal characters move along **+X**. `AMobCharacter`
 applies `MeshYawOffsetDegrees` (default `-90`) to the inherited skeletal mesh in its constructor,
-`BeginPlay`, and `InitializeMob`. `BP_Mob_Base` and all four children therefore inherit a correct
-facing without per-asset rotation hacks.
+`BeginPlay`, and `InitializeMob`. `BP_Mob_Base` and its four classic children (Zombie, Skeleton,
+Spider, Creeper) therefore inherit a correct facing without per-asset rotation hacks; the mesh is
+also offset to `-CapsuleHalfHeight` so its feet align with the capsule bottom. `BP_WeepingAngel` is
+an additional direct child with its own static pose meshes.
 
 ## 4. BP_Mob_Zombie and BP_Mob_Skeleton
 

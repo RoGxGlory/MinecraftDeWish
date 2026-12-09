@@ -5,6 +5,15 @@ they describe. The `minecraft_src/` folder is the behavioral reference and is no
 
 The Blender/Python golem generation running in parallel was not touched.
 
+> **Correction 2026-12-09:** this audit was originally produced against an environment report
+> claiming the project and engine lived on `F:`. On the actual workstation, `F:` does not exist:
+> the project is `D:\Developpement\MinecraftDeWish` and the engine is
+> `D:\Developpement\UE_5.8` (verified with `Test-Path` on 2026-12-09). The paths below were
+> corrected; the code and test findings remain valid. The next audit must read the engine paths
+> from `technical-preferences.md` instead of carrying an external environment claim. The code
+> changes described here were committed in `b8aa4837` / `12d9ceba`; this document remains the
+> historical audit record.
+
 ## Executive summary
 
 The project had drifted in three ways: environment paths after the move to `F:`, duplicated or
@@ -18,7 +27,7 @@ Validation after the changes: editor build **Succeeded**, full automation suite 
 
 | # | Finding | Evidence | Resolution |
 | --- | --- | --- | --- |
-| 1 | Project and engine paths moved from `D:` to `F:` | `D:\Developpement\MinecraftDeWish` no longer exists; project is `F:\Dev\MinecraftDeWish`, engine is `F:\Developpement\UE_5.8` | `technical-preferences.md` and `VERSION.md` updated to `F:`; project paths updated in docs |
+| 1 | Project and engine paths were misreported as `F:` in an earlier environment claim | `F:` does not exist on this machine; actual project is `D:\Developpement\MinecraftDeWish`, engine is `D:\Developpement\UE_5.8` | `technical-preferences.md`, `VERSION.md`, ADRs and baseline commands corrected to `D:` |
 | 2 | Duplicate ADR number 0021 | `adr-0021-celestial-vault-sky.md` and `adr-0021-weeping-angel-component.md` | Celestial Vault renumbered to ADR-0024; Angel keeps 0021; references and index updated |
 | 3 | ADR index incomplete | `Docs/architecture/README.md` listed only 0001-0003 and 0016-0018 | Full index 0001-0025 with statuses and dates |
 | 4 | Mob movement speeds disagreed with `minecraft_src` | Code: Zombie 180, Skeleton 200, Spider 260, Creeper 200. Minecraft: 0.23/0.25/0.3/0.25. Docs: 230/250/300/220 | Code set to 230/250/300/250; Creeper GDD and MOB_REGISTRY updated |
@@ -38,7 +47,7 @@ Validation after the changes: editor build **Succeeded**, full automation suite 
 | --- | --- | --- | --- |
 | High | Blueprint CDOs still serialize old `MobDefinition` values (e.g. Zombie MoveSpeed 200, Armor 0) | Runtime `InitializeMob` overwrites them from `GetDefaultDefinition`, so gameplay is correct; the inspector is misleading | Update BP_Mob_* CDOs through the editor once content work is coordinated |
 | High | `Docs/MOB_REGISTRY`/GDDs still describe some unimplemented behavior (e.g. full StateTree brain, armour toughness, named-mob persistence) | GDDs contain intended future behavior | Keep the "Draft" status and section-level implementation notes; add ADRs when implemented |
-| Medium | ADR-0024 (Celestial Vault) is still `Proposed` although the plugin is enabled and day/night uses it | Status was not re-validated after implementation | Mark Accepted after a visual/night-cycle validation pass |
+| ~~Medium~~ | ~~ADR-0024 (Celestial Vault) is still `Proposed` although the plugin is enabled and day/night uses it~~ | **Resolved 2026-12-09:** plugin/config/PIE validation done; ADR-0024 marked Accepted | Keep it Accepted; re-check on engine upgrades |
 | Medium | Release notes `PRE_RELEASE.md`, `RELEASE_v0.2.0-alpha.md`, `RELEASE_v0.3.0-alpha.md` predate GAS/combat/despawn | Historical release artifacts | Add a short "current build supersedes this" banner or regenerate from the current changelog |
 | Medium | `Docs/MOB_BLUEPRINT_ARCHITECTURE.md` says "all four children" | It means the four classic mobs; `BP_WeepingAngel` is an additional direct child | Clarify in the document |
 | Medium | `technical-contract.md` still forbids `UE_LOG(LogTemp, ...)` while production code uses it widely | Existing code debt | Migrate to a project log category in a dedicated cleanup pass; do not mix with gameplay work |
@@ -62,7 +71,7 @@ Reference: `minecraft_src/net/minecraft/world/entity/Mob.java` (`checkDespawn`),
 
 ## Verification
 
-- Editor build with `F:\Developpement\UE_5.8`: **Succeeded**.
+- Editor build with `D:\Developpement\UE_5.8`: **Succeeded**.
 - Full suite: **51/51 Success**.
 - No Unreal editor process was running during the build; the golem Blender/Python session was not
   stopped or modified.

@@ -91,4 +91,6 @@ faithful to a statue that moves only when unobserved.
 - `BP_WeepingAngel` compiles with `AngelPoseMesh` and `AngelBehavior`; `MobType`,
   `AIControllerClass`, `AutoPossessAI`, capsule, movement, and yaw offset were verified through
   the editor bridge.
-- Full automation suite passes after the change.
+- Full automation suite passes after the change (**51/51** on 2026-12-09).
+- Runtime PIE validation of Angel stalk/contact/breach/dormancy remains pending; tracked as
+  `AI-01` in `production/BACKLOG.md`.

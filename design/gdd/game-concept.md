@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | **Draft for review** (2026-11-09) |
+| Status | **Living design document** (reviewed 2026-12-09) |
 | Owner | creative-director / game-designer |
 | Supersedes | `Docs/GAME_DESIGN.md` (now marked obsolete) |
-| Implementation status | Sandbox foundation only — **the Angels are 0% implemented** |
-| Related | `Docs/SYSTEMS_REFERENCE.md`, `Docs/BLOCK_REGISTRY.md`, `Docs/MOB_REGISTRY.md`, `Docs/TOOL_REGISTRY.md`, `production/audits/2026-11-09-docs-audit.md` |
+| Implementation status | Sandbox foundation + GAS combat + Angel core implemented; Angel ecology/nests, POIs, power and colony remain |
+| Related | `production/ROADMAP.md`, `production/BACKLOG.md`, `Docs/SYSTEMS_REFERENCE.md`, `Docs/BLOCK_REGISTRY.md`, `Docs/MOB_REGISTRY.md`, `Docs/TOOL_REGISTRY.md` |
 
 ---
 
@@ -75,8 +75,9 @@ Observe the surroundings
 ```
 
 Mining, crafting, smelting, inventory and vitals are the familiar Minecraft loop and are
-already implemented — see `Docs/SYSTEMS_REFERENCE.md`. The Angel layer sits **on top of**
-that loop and taxes it with attention.
+already implemented — see `Docs/SYSTEMS_REFERENCE.md`. GAS combat is implemented; the Angel layer
+sits **on top of** that loop and taxes it with attention. Angel nests, convergence, powered
+cameras and the colony are the remaining ecology layer (`production/ROADMAP.md`, M1–M3).
 
 ### 4.2 The three phases
 

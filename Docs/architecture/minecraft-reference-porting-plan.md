@@ -1,7 +1,8 @@
 # Minecraft Reference Porting Plan
 
-Status: **Proposed**  
-Created: 2026-12-07  
+Status: **Active**
+Created: 2026-12-07
+Last verified: 2026-12-09 (51/51 automation tests)
 Reference catalog: `Docs/MINECRAFT_REFERENCE_MAP.md`
 
 ## Objective
@@ -95,7 +96,7 @@ must have:
 
 - `MinecraftDeWishEditor` build succeeded on UE 5.8.2 (CL 56702186).
 - Seven `MinecraftDeWish.Simulation.*` tests passed, including cadence rollback policy.
-- Full `MinecraftDeWish.*` run: **22/22 passed**. The wind-persistence test was corrected to
+- Full `MinecraftDeWish.*` run: **22/22 passed** at the time (2026-12-07). The wind-persistence test was corrected to
   create a real `UGameInstance` through `FTestWorldWrapper`, preserving
   `UGameSettingsSubsystem` as the single writer.
 - Shadow expected cadence is synthetic and aggregated per path. It is not yet proof of
@@ -134,6 +135,17 @@ must have:
 
 ## Workstream 4: Entity Records and Activation
 
+### v1 implemented (2026-12-08)
+
+- Stable `uint64 EntityId`, versioned `FEntityRecord`, and `UEntityRecordSubsystem`.
+- `Actor <-> Record` activation at the `EntityTicking` boundary; deferred activation preserves
+  type/health.
+- Versioned `Entities.dat` save/load and record merge on load.
+- `bPersistent` captured/restored; soft despawn (32 blocks / 30 s + entity jitter) added under
+  ADR-0025.
+- Still deferred: section spatial index, AI memory/inventory/effects in records, "moved while
+  away" simulation, async/atomic record I/O, non-mob records.
+
 ### Reference
 
 - Entity lifecycle, persistent entity sections, mob persistence/despawn, simulation tickets.
@@ -156,10 +168,13 @@ must have:
 
 ### v1 implemented (2026-12-07)
 
-- `design/gdd/natural-spawning.md` defines caps, groups, placement, RNG, and tuning.
+- `design/gdd/natural-spawning.md` defines caps, solo distribution, placement, RNG, and tuning.
 - Deterministic cycle RNG: world seed + simulation tick + cycle + player index.
-- Loaded-column surface scan with headroom validation; no predicted-height spawns.
+- Loaded-column surface scan with predicted-height validation (±24 blocks) and a real
+  `ECC_WorldStatic` floor trace; no spawn on collision that is not built.
 - Global, category, and per-player local caps; weighted types; solo distribution (group size 1).
+- Runtime AI controller + `bRunPhysicsWithNoController` so spawned mobs wander, chase, and take
+  physical knockback.
 - Night smoke test: filled the 20-mob cap in 30 s with all four hostile types and valid fallbacks.
 - Soft despawn/persistence implemented 2026-12-08 (32 blocks / 30 s + entity jitter; persistent
   POI/boss/Angel records).
@@ -231,7 +246,7 @@ must have:
 - `TickAIStateMachine` now builds candidates from memory and range instead of hard-coded
   transitions; existing Chase/Attack/Flee/Explode/Wander functions execute the selected goal.
 - Perception refresh staggered per mob; default target memory 5 s.
-- Five `MinecraftDeWish.AI.*` tests pass; full suite **33/33**.
+- Five `MinecraftDeWish.AI.*` tests pass; full suite **33/33** at the time (2026-12-07).
 - Still deferred: shared sensor broadphase, typed multi-sensor rates, Brain activities/ schedules,
   last-seen pathing, StateTree task migration, and server-authoritative perception.
 
@@ -264,6 +279,17 @@ must have:
 - Twenty-plus active mobs remain within the agreed gameplay budget.
 
 ## Workstream 8: Combat, Attributes, Effects, Loot, and XP
+
+### v1 implemented (2026-12-08)
+
+- ADR-0023: shared `UCharacterAttributeSet` for the player and every enemy; GAS on
+  `UPlayerVitalSystem` and `AMobCharacter`.
+- Instant damage/healing effects with `Data.Damage` / `Data.Healing` SetByCaller tags.
+- Periodic burning/poison effects; armor mitigation; move-speed attribute.
+- Player melee on `IA_Break` with controller-priority Started+Ongoing consumption, mob retaliation,
+  mutual knockback, spider poison, mob grounding, and timed death/respawn.
+- Still deferred: typed damage context, one death pipeline, generic status effects/immunity,
+  gameplay cues/hit feedback, loot tables, and attribute/effect persistence.
 
 ### Reference
 
@@ -366,17 +392,26 @@ deferred until every gameplay system is complete.
 
 ## Immediate Next Package
 
-Package 1 completed on 2026-12-07:
+Foundation packages completed by 2026-12-09:
 
-1. [x] Measure current tick/timer cadence and cost.
-2. [x] Add a pure fixed-step clock and deterministic scheduled-queue implementation.
-3. [x] Add automation tests for ordering, coalescing, budget deferral, and frame-rate independence.
-4. [x] Integrate the scheduler without migrating gameplay behavior yet.
-5. [x] Record a fixed 120 s reference CSV baseline with scheduler and legacy cadence counters.
-6. [ ] Isolate scheduler Game Thread cost and frame spikes in Unreal Insights.
+- [x] Fixed-step clock, deterministic scheduler, telemetry, and cadence rollback CVars.
+- [x] Chunk simulation domains and player tickets.
+- [x] Entity records, activation, versioned persistence, and soft despawn.
+- [x] GAS stats/combat v1, mob movement/knockback, grounding, and solo spawn distribution.
+- [x] Celestial Vault sky integration (ADR-0024).
+- [x] Full automation suite: **51/51 Success**.
 
-The next package proves day/night and vitals state equivalence under identical simulated time,
-then enables their migrated path by default. It must retain the rollback CVars and re-run the
-recorded baseline. Spawner cadence migration follows after that gate.
+Next package: **Workstream 3, async voxel pipeline** — paletted section storage, heightmaps,
+immutable snapshots, worker generation/light/meshing/collision, revision-validated publication, and
+incremental light. This is the gate for 192-block height, large render distances, and cheaper
+spawn/light queries.
 
-No existing timer is removed until this package is tested and approved.
+Exit gate for the package:
+
+1. No synchronous generation/remesh on the Game Thread in the reference scenario.
+2. Stale worker results are rejected by revision.
+3. Spawn and light queries use heightmaps/cached data rather than column scans.
+4. Reference baseline shows no regression in p95/p99 frame time.
+5. New tests cover snapshot publication, cancellation, and chunk-boundary seams.
+
+No existing timer is removed until its replacement is tested and approved.

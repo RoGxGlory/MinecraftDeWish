@@ -1,5 +1,8 @@
 # Sprint 00 — Phase P0: Audit & Cadrage
 
+> **Historical (2026-11).** Superseded by `production/ROADMAP.md` and
+> `production/BACKLOG.md` on 2026-12-09. Kept as the record of the original P0 audit sprint.
+
 **Duration:** 2-3 weeks
 **Goal:** Freeze the target before producing anything. Art bible, IP decision,
 measured performance baseline, frozen technical contract, CI + tests.

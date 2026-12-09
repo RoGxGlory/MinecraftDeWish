@@ -1,0 +1,222 @@
+# LAMPLIGHTER Backlog
+
+**Status:** Active
+**Last updated:** 2026-12-09
+**Owner:** Producer
+**Technical detail:** `Docs/architecture/minecraft-gap-register.md`
+**Milestones:** `production/ROADMAP.md`
+**Architecture:** `Docs/architecture/README.md`
+
+This is the single prioritized work list. The gap register remains the deep technical analysis;
+this backlog is the executable order. An item is only `Done` when its acceptance check and the
+full automation suite pass.
+
+---
+
+## 1. Status Legend
+
+| Status | Meaning |
+|---|---|
+| **Done** | Implemented, verified, documented |
+| **In progress** | Active in the current sprint |
+| **Next** | Ready and scheduled for the next sprint |
+| **Later** | Accepted, not scheduled |
+| **Blocked** | Cannot start until a dependency clears |
+
+Priority: **P0** blocks the current milestone; **P1** required for M1/M2; **P2** required for M3;
+**P3** post-alpha or opportunistic.
+Size: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** 3+ weeks.
+
+---
+
+## 2. Current Sprint Focus (Sprint 01)
+
+1. Correct stale paths/architecture documentation. **Done**
+2. Publish roadmap and backlog. **Done**
+3. Angel-specific PIE validation (stalk, contact, breach, dormancy). **In progress**
+4. Blueprint CDO stat cleanup. **Next**
+5. Release-note historical banners. **Done**
+6. First POI + Angel nest authoring brief. **Next**
+
+---
+
+## 3. Epics
+
+| Epic | Scope | Current state |
+|---|---|---|
+| ARCH | ADRs, system docs, registries, path hygiene | Healthy; 0001–0025 indexed |
+| SIM | Fixed-step clock, scheduler, chunk domains, cadence migration | Foundation done in shadow mode |
+| VOX | Paletted storage, heightmaps, async gen/light/mesh/collision, 192 height | **Critical blocker** |
+| ENT | Entity records, activation, spatial index, persistence | v1 done; spatial index next |
+| AI | Goals, memory, perception, Brain activities, Angel behavior | v1 done; runtime Angel PIE next |
+| NAV | A* snapshots, async paths, capability profiles | v1 done; async next |
+| SPWN | Caps, placement, solo distribution, despawn, ecology | v1 done; POI/nests next |
+| COMBAT | GAS stats, damage, effects, death, feedback | v1 done; damage types/cues next |
+| ITEM | Item registry, stacks, inventories, containers | Missing; block proxies |
+| CRAFT | Recipes, furnaces, processing | Partial/hardcoded |
+| LOOT | Loot tables, XP, context | Partial/hardcoded |
+| SAVE | Snapshots, versioned schemas, async I/O | Partial; chunks + records only |
+| POI | POI index, placement, structures, nests | Design only |
+| LIGHT | Torches, generators, powered lights, power budget | Design only/partial |
+| CAM | Cameras, operator, observation staffing | Design only |
+| COLONY | NPC schedules, jobs, recruitment, persistence | Design only |
+| UI | HUD, inventory, crafting, death, accessibility | Partial; parked |
+| AUDIO | Direction, SFX, music, mix | No audio design doc yet |
+| PERF | Budgets, benchmarks, LODs, profiling | Harness exists; async gate pending |
+| QA | Tests, CI, PIE automation, release gates | 51 tests; no CI |
+| RELEASE | Versioning, store, certification, notes | v0.3 alpha; notes stale |
+| CONTENT | POIs, mobs, art, animations, levels | Core content exists; POI/nest content next |
+
+---
+
+## 4. Backlog
+
+### P0 — Blocks M1 (Playable Horror Slice)
+
+| ID | Item | Epic | Size | Status | Depends | Source |
+|---|---|---|---|---|---|---|
+| ARCH-01 | Correct engine/project paths to `D:` and remove false `F:` claims | ARCH | S | **Done** | — | 2026-12-08 audit |
+| ARCH-02 | Refresh ADR index/status (0024 Accepted) | ARCH | S | **Done** | — | `Docs/architecture/README.md` |
+| ARCH-03 | Publish `ROADMAP.md` and `BACKLOG.md` | ARCH | S | **Done** | — | this file |
+| QA-01 | Full automation suite green at 51/51 | QA | S | **Done** | — | 2026-12-09 run |
+| QA-02 | PIE combat/spawn/movement/grounding/respawn smoke | QA | M | **Done** | — | EngineWire session |
+| AI-01 | Angel PIE validation: stalk, contact, breach, dormancy | AI | M | **In progress** | — | ADR-0021, `weeping-angels.md` |
+| CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` values | CONTENT | S | **Next** | — | Audit item 39 |
+| REL-01 | Add historical banners to v0.2/v0.3 release notes | RELEASE | S | **Done** | — | Audit item 42 |
+| POI-01 | First POI + Angel nest authoring brief | POI | S | **Next** | AI-01 | `poi-placement.md` |
+| SPWN-01 | Solo spawn distribution + physical floor trace | SPWN | L | **Done** | — | ADR-0025, PIE |
+| ENT-01 | Entity records, activation, versioned `Entities.dat` | ENT | L | **Done** | — | ADR-0022 |
+| ENT-02 | Soft despawn + `bPersistent` round-trip | ENT | M | **Done** | ENT-01 | ADR-0025 |
+| COMBAT-01 | GAS stats, instant/periodic effects, armor, stamina | COMBAT | XL | **Done** | — | ADR-0023 |
+| COMBAT-02 | Melee, knockback, DOTs, death/respawn | COMBAT | L | **Done** | COMBAT-01 | ADR-0023 |
+| SIM-01 | Fixed-step clock + deterministic scheduler | SIM | XL | **Done** | — | ADR-0020 |
+| SIM-02 | Chunk simulation domains + player tickets | SIM | L | **Done** | SIM-01 | Gap register §1 |
+| SKY-01 | Celestial Vault sky/time-of-day | ARCH | M | **Done** | — | ADR-0024 |
+
+### P1 — M1/M2
+
+| ID | Item | Epic | Size | Status | Depends | Source |
+|---|---|---|---|---|---|---|
+| VOX-01 | Paletted section storage + packed words | VOX | XL | **Next** | — | ADR-0011 |
+| VOX-02 | Heightmaps for spawn/light queries | VOX | L | **Next** | — | Gap register §2 |
+| VOX-03 | Immutable chunk snapshots + revision publication | VOX | XL | **Next** | VOX-01 | ADR-0011 |
+| VOX-04 | Async generation/light/meshing/collision | VOX | XL | **Later** | VOX-03 | ADR-0011/0012 |
+| VOX-05 | Incremental sky/block light | VOX | XL | **Later** | VOX-03 | Gap register §2 |
+| ENT-03 | Section/chunk spatial index for records | ENT | L | **Next** | ENT-01 | ADR-0022 |
+| POI-02 | Section-local POI index | POI | L | **Next** | POI-01 | Gap register §13 |
+| SPWN-02 | POI/nest spawn tickets and activation | SPWN | L | **Later** | POI-02, ENT-03 | Gap register §7 |
+| AI-02 | Angel nests + convergence | AI | XL | **Later** | POI-02, SPWN-02 | `weeping-angels.md` |
+| AI-03 | Brain activities + typed sensors | AI | XL | **Later** | AI-02 | Gap register §5 |
+| NAV-01 | Async A* over snapshots + path cache | NAV | L | **Later** | VOX-03 | Gap register §6 |
+| COMBAT-03 | Typed damage context/tags (melee/projectile/explosion/fire/fall) | COMBAT | L | **Next** | COMBAT-01 | Gap register §11 |
+| COMBAT-04 | Generic status effects (duration/amplifier/immunity/stacking) | COMBAT | XL | **Later** | COMBAT-03 | Gap register §11 |
+| COMBAT-05 | One death pipeline + death screen | COMBAT | M | **Next** | COMBAT-03 | Gap register §11 |
+| COMBAT-06 | Gameplay cues/hit VFX/SFX/camera feedback | COMBAT | M | **Next** | — | ADR-0023 follow-up |
+| ITEM-01 | Item registry + stack/component model | ITEM | XL | **Later** | — | Gap register §8 |
+| ITEM-02 | Authoritative inventories/containers | ITEM | XL | **Later** | ITEM-01 | Gap register §8 |
+| CRAFT-01 | Data-driven recipe registry/cache | CRAFT | L | **Later** | ITEM-01 | Gap register §9 |
+| CRAFT-02 | Per-furnace persistent state | CRAFT | M | **Later** | CRAFT-01 | Gap register §9 |
+| LOOT-01 | Loot tables with context + XP pipeline | LOOT | L | **Later** | ITEM-01, COMBAT-03 | Gap register §10 |
+| SAVE-01 | Save v2: world/chunks/records/player/POI | SAVE | XL | **Later** | ENT-03, POI-02 | Gap register §12 |
+| SAVE-02 | Async snapshot encode + atomic replacement | SAVE | L | **Later** | SAVE-01 | Gap register §12 |
+| LIGHT-01 | Torch/fuel budget + first generator/powered light | LIGHT | L | **Later** | — | `light-and-power.md` |
+| UI-01 | HUD restyle + damage vignette/death screen | UI | M | **Later** | COMBAT-05 | `design/ui/ui-direction.md` |
+| UI-02 | Inventory/crafting UI on view models | UI | L | **Later** | ITEM-02 | UI rules |
+| AUDIO-01 | Audio direction + first SFX palette | AUDIO | M | **Later** | — | No audio GDD yet |
+| PERF-01 | Fixed-route voxel benchmark before/after async | PERF | M | **Next** | VOX-01 | VoxelBench |
+| QA-03 | CI pipeline: build + automation suite | QA | M | **Later** | — | Risk R8 |
+| QA-04 | Automated PIE scenario runner | QA | L | **Later** | — | EngineWire scripts |
+| TECH-01 | Replace `LogTemp` in touched production files | ARCH | M | **Later** | — | Audit item 44 |
+
+### P2 — M3/M4
+
+| ID | Item | Epic | Size | Status | Depends | Source |
+|---|---|---|---|---|---|---|
+| VOX-06 | 192-block world height migration | VOX | XL | **Later** | VOX-04 | `voxel-performance-plan.md` |
+| POI-03 | Structure pools + deterministic placement | POI | XL | **Later** | POI-02 | Gap register §13 |
+| CAM-01 | Powered cameras + operator | CAM | XL | **Later** | LIGHT-01 | game concept |
+| COLONY-01 | NPC schedules/jobs/recruitment | COLONY | XL | **Later** | POI-03 | `npc-colony.md` |
+| LIGHT-02 | Power shedding/generator/battery loop | LIGHT | L | **Later** | LIGHT-01 | `light-and-power.md` |
+| AI-04 | Multi-observer/last-seen Angel behavior | AI | L | **Later** | AI-02 | `weeping-angels.md` |
+| PERF-02 | Mob LODs + dithered fade | PERF | M | **Later** | — | `p1-remaining-plan.md` |
+| AUDIO-02 | Ambience, Angel cues, music | AUDIO | L | **Later** | AUDIO-01 | Audio GDD |
+| UI-03 | Accessibility: remap, text scale, colorblind | UI | M | **Later** | UI-01 | UI rules |
+| LOCAL-01 | String tables + localization pass | RELEASE | M | **Later** | UI-02 | Localization rules |
+
+### P3 — Release / post-alpha
+
+| ID | Item | Epic | Size | Status | Depends | Source |
+|---|---|---|---|---|---|---|
+| SAVE-03 | Schema migrations + corruption recovery | SAVE | L | **Later** | SAVE-02 | Gap register §12 |
+| QA-05 | Performance regression gate in CI | QA | M | **Later** | QA-03, PERF-01 | Risk R3 |
+| RELEASE-01 | Release checklist + certification | RELEASE | L | **Later** | M4 | `/release-checklist` |
+| RELEASE-02 | Store page, build pipeline, launch checklist | RELEASE | L | **Later** | RELEASE-01 | `/launch-checklist` |
+| CONTENT-02 | Biome/POI content complete | CONTENT | XL | **Later** | POI-03 | M4 |
+| CONTENT-03 | Angel Source boss objective | CONTENT | L | **Later** | AI-02 | `weeping-angels.md` |
+| MULTI-01 | Replication/GAS prediction audit | SIM | XL | **Later** | — | ADR-0023 limitation |
+
+---
+
+## 5. Acceptance Detail For The Next Items
+
+### AI-01 — Angel PIE validation
+
+- Spawn/prepare an Angel in a dark room and a lit room.
+- Verify it is frozen while observed, moves when unobserved, and cannot move in light.
+- Verify contact kill, 5 s breach, noise investigation, and pose transitions.
+- Capture log/screenshot evidence; add a deterministic rule test where possible.
+
+### CONTENT-01 — Blueprint CDO cleanup
+
+- Open each `BP_Mob_*` and replace stale `MobDefinition` values with the current defaults
+  (Zombie armor 2 / move 230, Skeleton 250, Spider 300, Creeper 250, Angel persistent).
+- Verify runtime `InitializeMob` no longer needs to correct the displayed stats.
+- Re-run `MinecraftDeWish.Mob.SpawnConditions` and `Mobs.SoftDespawn`.
+
+### VOX-01 / VOX-02 — Paletted storage + heightmaps
+
+- Section storage supports direct, paletted, and packed representations with stable IDs.
+- Heightmaps match full column scans on generated and edited chunks.
+- Round-trip and boundary tests pass; no Game Thread behavior change until VOX-03.
+
+### VOX-03 — Snapshot/publication
+
+- Worker output carries a chunk revision; stale results are discarded.
+- Publication is atomic on the Game Thread; cancellation is tested.
+- No UObject pointers cross the worker boundary.
+
+### ENT-03 — Record spatial index
+
+- Records are queryable by chunk/section without a linear scan.
+- Activation pass uses the index and respects the per-pass budget.
+- Save/load and soft despawn still pass.
+
+### SAVE-01 — Save v2
+
+- Save world seed, chunks, records, player transform/vitals, POI state.
+- Continue button restores the same world and player state.
+- Versioned header and migration note; corrupt file falls back safely.
+
+### COMBAT-03 / COMBAT-05 — Damage types + death pipeline
+
+- Damage carries category, instigator, and source.
+- Armor/immunity/status interactions are explicit per category.
+- Player and mob death share one observable pipeline; loot/XP only on death, not despawn.
+
+---
+
+## 6. Explicitly Deferred
+
+These are not backlog items until a GDD/ADR approves them: redstone, fluids, dimensions,
+enchantments, feature-complete bestiary, villages/raids/advancements, Minecraft networking/UI/
+serialization, multiplayer co-op, and a 192-height migration before the async pipeline.
+
+---
+
+## 7. Review Rules
+
+- Review this backlog at the start of every sprint and at every milestone gate.
+- Move items, do not duplicate them; the gap register holds technical detail.
+- A `Done` item needs: code, test/evidence, doc update, and no P0/P1 regression.
+- If an item blocks two milestones, split it.
+- Keep P0/P1 items small enough to finish inside one sprint; otherwise split.

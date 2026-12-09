@@ -234,7 +234,7 @@ game-specific layer lives in the repository.
   rules/                           -- 11 generic path-specific rule files
   hooks/                           -- Inactive (kept for reference only)
 
-F:\Dev\MinecraftDeWish\  -- PROJECT layer (versioned)
+D:\Developpement\MinecraftDeWish\  -- PROJECT layer (versioned)
   AGENTS.md                        -- Studio instructions + Unreal 5.8 pins
   .opencode/
     opencode.json                  -- Loads project docs/rules as instructions

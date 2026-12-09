@@ -3,10 +3,12 @@
 A post-apocalyptic voxel survival game built on Unreal Engine 5 — a Minecraft-like
 sandbox whose world is haunted by the Weeping Angels.
 
-> **Status.** The repository currently contains the **sandbox foundation** (terrain,
-> mining, crafting, mobs, vitals, PBR rendering). The Weeping Angels, the three-phase
-> progression and the automation end-game are **designed but not implemented**. See
-> `design/gdd/` for the target design and `Docs/` for what exists today.
+> **Status.** The repository contains a **playable sandbox foundation** (terrain, mining,
+> crafting, mobs, GAS combat, vitals, PBR rendering) and an implemented **Weeping Angel core**
+> (`BP_WeepingAngel` + `UWeepingAngelComponent`). Angel ecology (nests, convergence), the
+> three-phase progression, POIs, powered cameras and the colony remain designed but not
+> implemented. Current plan: `production/ROADMAP.md` and `production/BACKLOG.md`; technical
+> detail: `Docs/architecture/minecraft-gap-register.md`.
 
 ---
 
@@ -56,8 +58,13 @@ cameras on generators.
 - **3D Physics Launch**: Items are launched forward 2.5 blocks (250 cm) with gravity, drag, and floor sweep collision.
 - **Pickup Cooldown**: 1.2s delay prevents instant re-absorption while items are airborne.
 
-### 6. Player Vitals & Experience Progression
-- **Health System**: 20.0 HP (10 hearts × 2 half-hearts) with natural regeneration (1 HP per 4s).
+### 6. Player Vitals, GAS Stats & Combat
+- **GAS attributes**: health, stamina, armor, attack power, movement speed, damage/healing/poison
+  meta attributes shared by the player and every enemy (ADR-0023).
+- **Health**: 20.0 HP with natural regeneration; armor mitigation, stamina, burning/poison DOTs.
+- **Melee combat**: left-click attack with reach, line of sight, sword/unarmed damage, knockback,
+  cooldown, and controller-priority input consumption so mining does not trigger on a mob.
+- **Death/respawn**: movement stops, timed respawn above the terrain at the death column.
 - **XP Progression**: Minecraft-accurate leveling curve ($XP = 7 + Level \times 3$).
 - **Physical XP Orbs**: Defeated mobs release glowing polyhedral XP orbs with physics bouncing, idle bobbing, and player magnet attraction.
 
@@ -68,7 +75,11 @@ cameras on generators.
   - **Skeleton**: Ranged pursuer, burns under daylight, drops bone/arrow **block proxies** (no item registry yet — see `Docs/MOB_REGISTRY.md`).
   - **Spider**: Aggressive climber that scales vertical voxel walls to reach players.
   - **Creeper**: Silent stalker with fuse hiss countdown, detonating to damage players and carve craters out of the voxel terrain.
-- **Spawner System**: Dark-area-only spawning (light level < 7), torch avoidance, player distance rings (24m - 128m), and despawning.
+- **Spawner System**: solo spawns at independent random angles/distances around the player,
+  physical floor validation, dark-area light band (< 7), torch avoidance, distance ring
+  (24–128 m), 32-block/30 s soft despawn, hard despawn at 128 m.
+- **Entity records**: stable ids, chunk activation/deactivation, and versioned `Entities.dat`
+  persistence (ADR-0022, ADR-0025).
 
 ### 8. Interactive Crafting & Smelting
 - Right-click interaction with **Crafting Tables** and **Furnaces** within proximity (4 blocks).
@@ -86,9 +97,14 @@ concept, per-system GDDs, levels, balance).
 |---|---|
 | [Docs/GAME_DESIGN.md](Docs/GAME_DESIGN.md) | **Obsolete** — v0.1 sandbox mechanics inventory, kept for history |
 | [Docs/SYSTEMS_REFERENCE.md](Docs/SYSTEMS_REFERENCE.md) | C++ subsystem API, class hierarchy, delegates, integration |
+| [Docs/architecture/README.md](Docs/architecture/README.md) | ADR index (0001–0025) and strategy documents |
+| [Docs/architecture/minecraft-gap-register.md](Docs/architecture/minecraft-gap-register.md) | Dependency-ordered Minecraft system gaps and statuses |
+| [production/ROADMAP.md](production/ROADMAP.md) | Active milestones, gates, and next sprints |
+| [production/BACKLOG.md](production/BACKLOG.md) | Prioritized executable work list |
 | [Docs/BLOCK_REGISTRY.md](Docs/BLOCK_REGISTRY.md) | Block IDs, textures, hardness, tool affinities, implementation limits |
 | [Docs/MOB_REGISTRY.md](Docs/MOB_REGISTRY.md) | Mob stats, AI state machines, loot (block proxies) |
 | [Docs/TOOL_REGISTRY.md](Docs/TOOL_REGISTRY.md) | Tool tiers, durabilities, mining multipliers, combat damage |
+| [RELEASE_v0.3.0-alpha.md](RELEASE_v0.3.0-alpha.md) | Archived v0.3 release notes (crack overlay, UI kit, Angel statue) |
 | [RELEASE_v0.2.0-alpha.md](RELEASE_v0.2.0-alpha.md) | Archived v0.2 release notes (biome blending, atmosphere, debris) |
 | [PRE_RELEASE.md](PRE_RELEASE.md) | Archived v0.1 release notes |
 | [design/](design/README.md) | Target design: `gdd/`, `narrative/`, `levels/`, `balance/` |
@@ -100,6 +116,6 @@ concept, per-system GDDs, levels, balance).
 ## 🛠️ Building & Requirements
 
 - **Engine**: Unreal Engine 5.8
-- **Modules**: `ProceduralMeshComponent`, `UMG`, `Slate`, `SlateCore`, `AIModule`, `NavigationSystem`, `EnhancedInput`
+- **Modules**: `ProceduralMeshComponent`, `UMG`, `Slate`, `SlateCore`, `AIModule`, `NavigationSystem`, `EnhancedInput`, `GameplayAbilities`, `GameplayTasks`, `GameplayTags`, `CommonUI`, `CelestialVault`, `DaySequence`
 - **Compiler**: Visual Studio 2022+ (MSVC toolchain)
 - **Fast Build Configuration**: Pre-configured with Unreal Build Accelerator (UBA) local executor (`bAllowXGE = false` in `BuildConfiguration.xml`) for sub-5s incremental compiles.

@@ -1,10 +1,18 @@
 # ADR-0024: Celestial Vault as the sky and time-of-day authority
 
 ## Status
-Proposed
+Accepted
 
 ## Date
 2026-12-07
+
+## Validation
+2026-12-09: `CelestialVault` and `DaySequence` are enabled in `MinecraftDeWish.uproject`;
+`UDayNightCycleSystem` resolves the vault actor, pushes the authoritative time, hides the legacy
+environment actors, and re-applies weather fog after the day sequence. PIE logs on
+`Lvl_FirstPersonTest` report that the Celestial Vault owns the sky and the legacy sky sphere is
+hidden. Night readability and exposure remain art-tunable through `DayExposureEV100` /
+`NightExposureEV100`.
 
 ## Context
 
@@ -29,7 +37,7 @@ Vault system.
 - The simulation clock (`UDayNightCycleSystem`, ADR-0020) must stay authoritative and deterministic;
   the sky must never advance time on its own.
 - The weather system must keep ownership of fog density, rain/ash fields, and mob modifiers.
-- The project targets UE 5.8 (`F:\Developpement\UE_5.8`); Celestial Vault is a Beta engine plugin
+- The project targets UE 5.8 (`D:\Developpement\UE_5.8`); Celestial Vault is a Beta engine plugin
   that ships with that install.
 - No third-party assets may be introduced without provenance; the vault ships its own textures
   (Milky Way, constellations, moon phases) under the engine licence.

@@ -10,12 +10,15 @@ language. Code, identifiers, commit messages, and design docs stay in English.
 ## Technology Stack
 
 - **Engine:** Unreal Engine 5.8 (`EngineAssociation` in `MinecraftDeWish.uproject`)
-- **Engine install (this machine):** `F:\Developpement\UE_5.8` (5.8.2; binaries `F:\Developpement\UE_5.8\Engine\Binaries\Win64`). See `.opencode/docs/technical-preferences.md` → "Unreal Engine Location" for the full path list and the (re)location procedure. UE is NOT under `C:\Program Files\Epic Games\`.
+- **Engine install (this machine):** `D:\Developpement\UE_5.8` (5.8.2; binaries `D:\Developpement\UE_5.8\Engine\Binaries\Win64`). See `.opencode/docs/technical-preferences.md` → "Unreal Engine Location" for the full path list and the (re)location procedure. UE is NOT under `C:\Program Files\Epic Games\`.
 - **Language:** C++ (primary), Blueprint (content, prototyping, designer-facing tuning)
 - **Module:** `MinecraftDeWish` (Runtime) — `Source/MinecraftDeWish/{Public,Private}`
-- **Plugins enabled:** `ModelingToolsEditorMode`, `GameplayStateTree`
+- **Plugins enabled:** `ModelingToolsEditorMode`, `GameplayAbilities`, `GameplayStateTree`,
+  `StateTree`, `CommonUI`, `CelestialVault`, `DaySequence`, `EngineWire` (editor)
 - **Physics:** Chaos
 - **VCS:** Git, trunk-based development
+- **Active plan:** `production/ROADMAP.md` (milestones/gates) and `production/BACKLOG.md`
+  (prioritized work). Technical detail: `Docs/architecture/minecraft-gap-register.md`.
 
 > UE 5.8 is newer than the bundled engine reference (5.7) and the model's training data.
 > Before writing engine API code, read `Docs/engine-reference/unreal/VERSION.md` and verify
@@ -75,7 +78,7 @@ These files are loaded automatically as instructions:
 - `.opencode/docs/coding-standards.md` — code and document standards
 - `.opencode/docs/coordination-rules.md` — studio delegation rules
 - `.opencode/docs/character-pipeline.md` — character/creature production rules (MPFB, topology, UV, bake, rig, clothing). Full reference: `Docs/character-production/PIPELINE.md`
-- `.opencode/docs/horror-pipeline.md` — horror asset pipeline (ComfyUI/Hunyuan3D, `HorrorAssetPipeline/`). **Read before touching the generator or the assembler**; full detail in `F:\Dev\HorrorAssetPipeline\HANDOFF.md`
+- `.opencode/docs/horror-pipeline.md` — horror asset pipeline (ComfyUI/Hunyuan3D, `HorrorAssetPipeline/`). **Read before touching the generator or the assembler**; full detail in the external pipeline's `HANDOFF.md` (path may be on another drive; verify before use)
 - `.opencode/rules/ue-cpp.md` — Unreal C++ rules
 - `.opencode/rules/ue-blueprint.md` — Blueprint / C++ boundary
 - `.opencode/rules/ue-ui.md` — UMG / CommonUI rules
@@ -83,6 +86,13 @@ These files are loaded automatically as instructions:
 - `.opencode/rules/ue-data.md` — DataTable / DataAsset / balance data rules
 - `.opencode/rules/design-docs.md` — GDD standards
 - `.opencode/rules/test-standards.md` — automation test standards
+
+Planning references (read before proposing new work):
+
+- `production/ROADMAP.md` — current milestone, gates, next sprints
+- `production/BACKLOG.md` — prioritized work and acceptance checks
+- `Docs/architecture/minecraft-gap-register.md` — deep technical gap analysis
+- `Docs/architecture/minecraft-reference-porting-plan.md` — Minecraft-reference migration plan
 
 ## Studio Workflow
 

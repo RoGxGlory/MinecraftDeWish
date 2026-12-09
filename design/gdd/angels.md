@@ -333,7 +333,8 @@ Noise loudness (proposed):
 
 ## 9. Build order (implementation plan)
 
-The system is 0% implemented. The order matters: each step must be playable.
+The core mechanics are implemented (2026-12-08); the steps below are retained as the original
+build order and as the remaining ecology/authoring checklist. Each step must be playable.
 
 1. **`EMobType::Angel` + a placeholder mesh + statue pose.** No behaviour. Verify it reads.
 2. **Observation query** — FOV + line trace + range, exposed as a debug HUD number.

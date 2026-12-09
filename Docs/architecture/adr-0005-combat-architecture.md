@@ -10,7 +10,8 @@ damage and healing effects). The custom action-layer and tool-data decisions bel
 ## Context
 
 The studio rule states that combat, buffs and stats go through GAS "once the
-relevant system is GAS-based". Today nothing is GAS: `UPlayerVitalSystem` and
+relevant system is GAS-based". At the time of this ADR (2026-11-10), nothing was GAS:
+`UPlayerVitalSystem` and
 `AMobCharacter` manage plain floats, and `FToolInstance` stores hardcoded tier
 multipliers (`GetBaseMiningForce`). The overhaul needs tools, weapons, combat
 feedback and (later) mob status effects and Weeping Angel states. The question is
@@ -51,7 +52,7 @@ later.
 
 ## Alternatives considered
 
-- **GAS now:** rejected for now. Two weeks of migration before the first visible
+- **GAS now (at the time):** rejected for now. Two weeks of migration before the first visible
   weapon, and a plugin dependency, for a sandbox where 90% of "abilities" are
   "mine a block". Re-evaluate at the spike.
 - **Custom forever:** rejected. Status effects for Weeping Angels and mobs will

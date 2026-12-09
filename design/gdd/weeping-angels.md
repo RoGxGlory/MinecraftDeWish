@@ -8,7 +8,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft (2026-11-11) — 0% implemented |
+| Status | Draft (2026-11-11) — core implemented 2026-12-08; ecology/UI/audio pending |
 | System owner | game-designer / systems-designer / ai-programmer |
 | Related | `design/gdd/angels.md` (legacy, retained as historical reference), `design/gdd/game-concept.md` §4–5, `design/gdd/mob-spawning.md`, `design/gdd/lighting-power.md`, `design/gdd/weather-system.md`, `design/gdd/day-night-cycle.md`, `design/gdd/npc-colony.md`, `design/gdd/light-and-power.md`, `design/art/art-direction.md` §6, `Docs/SYSTEMS_REFERENCE.md` §10–11, `Docs/MOB_REGISTRY.md` |
 | Source of truth for the code | `UMobSpawnerSystem`, `AMobCharacter`, `UDayNightCycleSystem`, `AWorldGenerator::CalculateLightLevel` (via spawner), `AWorldGenerator::BreakBlockAtVoxel` |

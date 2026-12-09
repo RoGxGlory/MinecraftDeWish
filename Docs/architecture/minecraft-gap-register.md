@@ -1,9 +1,9 @@
 # Minecraft System Gap Register
 
-Status: **Active**  
-Created: 2026-12-08  
-Reference catalog: `Docs/MINECRAFT_REFERENCE_MAP.md`  
-Porting plan: `Docs/architecture/minecraft-reference-porting-plan.md`  
+Status: **Active**
+Created: 2026-12-08
+Reference catalog: `Docs/MINECRAFT_REFERENCE_MAP.md`
+Porting plan: `Docs/architecture/minecraft-reference-porting-plan.md`
 Simulation ADR: `Docs/architecture/adr-0020-deterministic-multicore-simulation.md`
 
 ## Purpose
@@ -19,22 +19,27 @@ Implemented and verified:
 
 - Fixed-step simulation clock and deterministic scheduler in shadow mode.
 - Day/night and player-vitals cadence migration behind rollback CVars.
-- Natural spawning v1: deterministic RNG, category/global/local caps, groups, loaded-column
-  surface scan, weighted types, hard despawn.
+- Celestial Vault owns the sky and time-of-day environment; legacy environment actors are disabled
+  when the vault is present (ADR-0024).
+- Natural spawning v1: deterministic RNG, category/global/local caps, solo distribution,
+  loaded-column surface scan with real floor trace, weighted types, soft and hard despawn.
 - Voxel A* navigation v1, native goal arbitration, expiring memory bank, staggered perception.
 - Real enemy Blueprints for Zombie, Skeleton, Spider, Creeper, plus `BP_WeepingAngel`.
 - Correct mob mesh facing through `MeshYawOffsetDegrees` (`-90°` for the Blender exports).
 - Weeping Angel core: observation cone/latch, light gate, contact kill, 5 s breach, noise
   investigation, pose swapping, invulnerability flag, external-observer hook.
-- 35 automation tests passing.
+- GAS stats and combat v1: shared attribute set, instant/periodic effects, armor, stamina,
+  melee/knockback, DOTs, death/respawn (ADR-0023).
+- Entity records and activation v1 with soft despawn/persistence (ADR-0022, ADR-0025).
+- 51 automation tests passing (2026-12-09).
 
 ## Critical Gaps (dependency order)
 
 ### 1. Chunk residency and simulation domains
 
-Status: **Partial — v1 implemented 2026-12-08**  
+Status: **Partial — v1 implemented 2026-12-08**
 Reference: `server/level/DistanceManager.java`, `ChunkMap.java`, `FullChunkStatus.java`,
-`ChunkLevel.java`  
+`ChunkLevel.java`
 Current code: `AWorldGenerator::ActiveChunks` still owns the chunk actors, but a separate
 `FChunkTicketManager` now derives explicit domains from tickets.
 
@@ -51,7 +56,8 @@ Still missing:
 - POI, persistence, spawn, and teleport tickets wired to real systems;
 - chunk task priority from holder level;
 - explicit unload/demotion transitions for activation records;
-- ticket-driven collision activation on `AChunkActor`;
+- chunk-level collision activation/demotion (chunk collision is currently always on; spawning
+  requires the `CollisionActive` domain plus a real floor trace);
 - migration of `ActiveChunks` state into the domain manager.
 
 Blocks: reliable Angel dormancy, spawn caps, entity persistence, navigation snapshots, AI
@@ -59,10 +65,10 @@ activation, despawn, and save state.
 
 ### 2. Async voxel pipeline, paletted storage, heightmaps, and light
 
-Status: **Partial / ADR only**  
+Status: **Partial / ADR only**
 Reference: `PalettedContainer.java`, `Strategy.java`, `SimpleBitStorage.java`,
 `LevelChunkSection.java`, `Heightmap.java`, `ChunkPyramid.java`, `ChunkGenerationTask.java`,
-`LightEngine.java`, `ThreadedLevelLightEngine.java`  
+`LightEngine.java`, `ThreadedLevelLightEngine.java`
 Current code: `uint8` block arrays, synchronous generation/remesh, column sky scans and torch
 neighbourhood scans.
 
@@ -80,9 +86,9 @@ large render distances.
 
 ### 3. Scheduled block ticks and neighbour updates
 
-Status: **Missing**  
+Status: **Missing**
 Reference: `LevelTicks.java`, `LevelChunkTicks.java`, `ScheduledTick.java`,
-`CollectingNeighborUpdater.java`  
+`CollectingNeighborUpdater.java`
 Current code: no general scheduled block work; edits/explosions remesh immediately.
 
 Missing:
@@ -98,9 +104,9 @@ Blocks: breach polish, explosions, machinery, redstone-like systems, and low-cos
 
 ### 4. Entity records and activation
 
-Status: **Partial — v1 implemented 2026-12-08**  
+Status: **Partial — v1 implemented 2026-12-08**
 Reference: `Entity.java`, `LivingEntity.java`, `Mob.java`,
-`PersistentEntitySectionManager.java`, `DistanceManager.java`  
+`PersistentEntitySectionManager.java`, `DistanceManager.java`
 Current code: mobs have stable ids and a persistent record; active Actors are a simulation layer.
 
 Implemented:
@@ -131,10 +137,10 @@ ecology.
 
 ### 5. AI goals, Brain, activities, and sensors
 
-Status: **Partial**  
+Status: **Partial**
 Reference: `GoalSelector.java`, `WrappedGoal.java`, `Goal.java`, `Brain.java`,
 `MemoryModuleType.java`, `Activity.java`, `Behavior.java`, `Sensor.java`,
-`NearestLivingEntitySensor.java`, `PlayerSensor.java`  
+`NearestLivingEntitySensor.java`, `PlayerSensor.java`
 Current code: native goal scheduler, expiring memory bank, per-mob Unreal perception.
 
 Missing:
@@ -152,9 +158,9 @@ Blocks: scalable mob behavior, Angel/camera/NPC schedules, and server-authoritat
 
 ### 6. Navigation and pathfinding
 
-Status: **Partial**  
+Status: **Partial**
 Reference: `PathFinder.java`, `BinaryHeap.java`, `NodeEvaluator.java`,
-`WalkNodeEvaluator.java`, `PathType.java`, `PathNavigation.java`  
+`WalkNodeEvaluator.java`, `PathType.java`, `PathNavigation.java`
 Current code: bounded Game Thread A* with step-up 1, drop 3, diagonal checks, partial paths,
 chase repath, waypoint following, and stuck recovery.
 
@@ -173,19 +179,31 @@ Blocks: cave navigation, POI traversal, Angel entry selection, and 20+ mob scala
 
 ### 7. Spawn ecology and POIs
 
-Status: **Partial**  
+Status: **Partial — spawn v1 + soft despawn implemented**
 Reference: `NaturalSpawner.java`, `LocalMobCapCalculator.java`, `SpawnPlacements.java`,
 `SpawnPlacementTypes.java`, `MobSpawnSettings.java`, `MobCategory.java`,
-`PoiManager.java`, `PoiSection.java`  
-Current code: spawn v1 with fixed global cap and Game Thread candidate generation.
+`PoiManager.java`, `PoiSection.java`
+Current code: solo spawn distribution with deterministic RNG, caps, physical floor validation,
+movement/controller activation, and Minecraft-style soft despawn.
 
-Missing:
+Implemented:
+
+- deterministic cycle RNG: world seed + simulation tick + cycle + player index;
+- global, category, and per-player local caps;
+- single-mob spawns at independent random angles/distances around the player;
+- predicted-height ±24-block check, real `ECC_WorldStatic` floor trace, and
+  `EntityTicking | CollisionActive` gating;
+- weighted types and mob Blueprint resolution;
+- runtime AI controller spawn and `bRunPhysicsWithNoController` so mobs wander and chase;
+- soft despawn at 32 blocks / 30 s idle with per-entity jitter; persistent POI/boss/Angel records;
+- hard despawn at 128 blocks.
+
+Still missing:
 
 - global caps scaled by eligible simulation chunks;
 - biome/structure spawn tables;
 - placement registry and reasons;
-- persistence/name-tag exceptions;
-- soft despawn and mob age;
+- name-tag/difficulty persistence exceptions;
 - multi-player local caps;
 - worker candidate generation over snapshots;
 - POI nests, Angel nests, and convergence;
@@ -196,9 +214,9 @@ phase-2 pressure loop.
 
 ### 8. Items, stacks, inventory, and containers
 
-Status: **Missing**  
+Status: **Missing**
 Reference: `ItemStack.java`, item components, `Inventory.java`, `Container.java`,
-`AbstractContainerMenu.java`, `Slot.java`  
+`AbstractContainerMenu.java`, `Slot.java`
 Current code: block-proxy drops; quickslots use static global state and direct widget access.
 
 Missing:
@@ -212,9 +230,9 @@ Missing:
 
 ### 9. Crafting, smelting, and processing
 
-Status: **Partial**  
+Status: **Partial**
 Reference: `RecipeManager.java`, `RecipeMap.java`, `Ingredient.java`,
-`AbstractFurnaceBlockEntity.java`  
+`AbstractFurnaceBlockEntity.java`
 Current code: one global furnace state and hardcoded block-ID mappings.
 
 Missing:
@@ -227,9 +245,9 @@ Missing:
 
 ### 10. Loot and experience
 
-Status: **Partial**  
+Status: **Partial**
 Reference: `LootTable.java`, `LootParams.java`, `LootContext.java`,
-conditions/functions under `world/level/storage/loot/`, `ExperienceOrb.java`  
+conditions/functions under `world/level/storage/loot/`, `ExperienceOrb.java`
 Current code: hardcoded mob drops and XP orb actors.
 
 Missing:
@@ -242,9 +260,9 @@ Missing:
 
 ### 11. Attributes, effects, and damage
 
-Status: **Partial — GAS combat v1 implemented 2026-12-08**  
+Status: **Partial — GAS combat v1 implemented 2026-12-08**
 Reference: `AttributeMap.java`, `AttributeInstance.java`, `MobEffectInstance.java`,
-`DamageSource.java`, `LivingEntity.java`  
+`DamageSource.java`, `LivingEntity.java`
 Current code: player and enemies share `UCharacterAttributeSet`, instant damage/healing effects,
 periodic burning/poison, melee attacks, knockback, and a timed player respawn. See ADR-0023.
 
@@ -277,9 +295,9 @@ Still missing:
 
 ### 12. Save/load and asynchronous I/O
 
-Status: **Partial**  
+Status: **Partial**
 Reference: `SerializableChunkData.java`, `RegionFileStorage.java`, `IOWorker.java`,
-`SavedData.java`, `SavedDataStorage.java`, `DataFixers.java`  
+`SavedData.java`, `SavedDataStorage.java`, `DataFixers.java`
 Current code: custom chunk delta files; save paths are not yet snapshot-first.
 
 Missing:
@@ -294,9 +312,9 @@ Missing:
 
 ### 13. Biomes, structures, POIs, and NPC schedules
 
-Status: **Partial / absent**  
+Status: **Partial / absent**
 Reference: `world/level/biome/`, `world/level/levelgen/structure/`, `structure/pools/`,
-`PoiManager.java`, `PoiSection.java`, `Villager.java`, `world/entity/schedule/`  
+`PoiManager.java`, `PoiSection.java`, `Villager.java`, `world/entity/schedule/`
 Current code: basic biome noise and authored POI planning; no POI index, structure pools, or NPC
 schedules.
 
@@ -310,7 +328,7 @@ Missing:
 
 ### 14. Weeping Angel production loop
 
-Status: **Core component implemented; ecology missing**  
+Status: **Core component implemented; ecology missing**
 Reference: project GDD + Minecraft observation patterns.
 
 Implemented:
@@ -327,7 +345,8 @@ Implemented:
 
 Missing:
 
-- runtime PIE verification of stalk/contact/breach;
+- Angel-specific runtime PIE verification of stalk/contact/breach (player/mob combat, knockback,
+  spawn, and respawn are already PIE-verified);
 - powered cameras with an operator;
 - POI nests and convergence;
 - Source death enabling damage;
@@ -338,10 +357,11 @@ Missing:
 
 ### 15. Testing, diagnostics, and parity
 
-Status: **Partial**  
+Status: **Partial**
 Reference: `gametest/`, `util/profiling/`, debug subscribers.
 
-Current: 35 unit/logic tests, VoxelBench, telemetry.
+Current: 51 unit/logic tests, VoxelBench, telemetry, and PIE smoke checks for combat, spawn,
+movement, grounding, and respawn.
 
 Missing:
 
@@ -351,7 +371,8 @@ Missing:
 - inventory conservation/property tests;
 - save schema/version tests;
 - fixed-seed navigation/spawn benchmarks;
-- Angel runtime/behavior tests.
+- Angel-specific runtime/behavior tests;
+- automated PIE scenario runner (currently manual EngineWire calls).
 
 ## Explicit Non-Ports
 
@@ -365,15 +386,15 @@ them:
 
 ## Recommended Implementation Order
 
-| Priority | Package | Why |
+| Priority | Package | Status / Why |
 | --- | --- | --- |
-| P0 | Chunk tickets + simulation domains | Everything else needs to know what is simulated |
-| P0 | Entity records + activation/persistence | Angels, nests, save, and distant entities |
-| P1 | Async voxel pipeline + paletted storage + light | Performance and correct light/spawn queries |
+| P0 | Chunk tickets + simulation domains | **Done v1 2026-12-08** — consumed by spawn/records |
+| P0 | Entity records + activation/persistence | **Done v1 2026-12-08**, soft despawn added 2026-12-08 |
+| P1 | **Async voxel pipeline + paletted storage + light** | **Next package** — performance, correct light/spawn queries |
 | P1 | Brain activities + rank-two sensors + async navigation | Mob and Angel behavior at scale |
 | P1 | Spawn ecology + POI nests + convergence | Makes the world and Angel phase-2 playable |
 | P2 | Items/inventory/containers + recipes | Removes block proxies and UI coupling |
-| P2 | Loot/XP + damage types + status effects | Combat/economy pipeline; GAS stats v1 already shipped (ADR-0023) |
+| P2 | Loot/XP + damage types + status effects | Combat/economy pipeline; GAS stats/combat v1 shipped (ADR-0023) |
 | P3 | Async save/I/O + schema migrations | Reliable sessions and content evolution |
 
 ## First Implementation Package
@@ -391,10 +412,11 @@ deactivation semantics, and versioned `Entities.dat` persistence.
 
 GAS stats v1 implemented 2026-12-08: shared `UCharacterAttributeSet`, instant damage/healing
 effects, periodic burning/poison, player runtime ASC through `UPlayerVitalSystem` (no reparenting),
-enemy ASCs, armor mitigation, and GAS-driven move speed. Combat v1 adds player melee on `IA_Break`,
-mob retaliation, mutual knockback, spider poison, mob grounding, and timed player death/respawn.
-See ADR-0023. Mob persistence/soft despawn v1 follows `Mob.checkDespawn` (ADR-0025): natural mobs
-idle beyond 32 blocks for 30 s despawn; POI/boss/Angel records persist.
+enemy ASCs, armor mitigation, and GAS-driven move speed. Combat v1 adds player melee on `IA_Break`
+with Started+Ongoing consumption, mob retaliation, mutual knockback, spider poison, mob grounding,
+solo spawn distribution, and timed player death/respawn. See ADR-0023. Mob persistence/soft despawn
+v1 follows `Mob.checkDespawn` (ADR-0025): natural mobs idle beyond 32 blocks for 30 s despawn;
+POI/boss/Angel records persist. Full suite **51/51** on 2026-12-09.
 
 Next package: the async voxel pipeline, because entity records now need a world that can stream
 and simulate chunks without synchronous generation/remesh stalls. No async pipeline or POI

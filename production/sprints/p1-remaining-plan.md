@@ -1,5 +1,9 @@
 # P1 Remaining Tasks — Execution Plan
 
+> **Historical (2026-11-11).** Superseded by `production/ROADMAP.md` and
+> `production/BACKLOG.md` on 2026-12-09. Kept for evidence of the P1 content plan; checkboxes
+> below are not the current status.
+
 **Date:** 2026-11-11
 **Owner:** Technical Director
 **Status:** Approved by player

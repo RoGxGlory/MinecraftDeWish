@@ -343,7 +343,7 @@ The terrain material samples `Texture2DArray` resources. The contract is defined
 6. **No string comparisons in hot paths.** Use `FName`.
 7. **No direct attribute mutation outside GAS** for player/enemy stats (both are GAS-based since ADR-0023).
 8. **No new plugins or third-party libraries without an ADR** approved by the Technical Director.
-9. **No `UE_LOG(LogTemp, ...)` in production code.** Use `DEFINE_LOG_CATEGORY_STATIC(LogMinecraftDeWish, Log, All)`.
+9. **No new `UE_LOG(LogTemp, ...)` in production code.** Use `DEFINE_LOG_CATEGORY_STATIC(LogMinecraftDeWish, Log, All)`. Existing `LogTemp` call sites are tracked as debt in `production/BACKLOG.md` (`TECH-01`); migrate touched files when working in them.
 10. **Every new gameplay rule needs an automation test.** Test naming: `MinecraftDeWish.<System>.<Behavior>`.
 11. **Changes to public headers need a rebuild of the editor target and a smoke test in PIE.**
 

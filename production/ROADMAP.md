@@ -1,0 +1,255 @@
+# LAMPLIGHTER Roadmap
+
+**Status:** Active
+**Last updated:** 2026-12-09
+**Owners:** Producer (plan), Technical Director (technical gates), Creative Director (phase intent)
+**Canonical technical backlog:** `Docs/architecture/minecraft-gap-register.md`
+**Work items:** `production/BACKLOG.md`
+**Architecture decisions:** `Docs/architecture/README.md`
+
+This roadmap describes **milestones and gates**, not a promise of dates. Targets are quarter-level
+with an explicit confidence; they move only when a gate fails or scope is cut.
+
+---
+
+## 1. Current Position
+
+| Field | Value |
+|---|---|
+| Product stage | Production — Alpha foundation |
+| Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
+| Build | `MinecraftDeWishEditor` builds on UE 5.8.2 at `D:\Developpement\UE_5.8` |
+| Automation | **51/51 Success** (2026-12-09) |
+| Working tree | Code committed at `12d9ceba`; this architecture/roadmap/backlog sync is uncommitted |
+| Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn) |
+| Biggest technical blocker | Async voxel pipeline / paletted storage / light |
+| Biggest gameplay blocker | Angel ecology (nests, convergence, runtime validation) and POI population |
+
+What is already playable:
+
+- voxel terrain, mining/placement, crack overlay, crafting/smelting, quick slots, day/night,
+  weather, UI menu/pause/settings/loading;
+- four classic mobs + `BP_WeepingAngel`, navigation, natural solo spawns, soft/hard despawn;
+- GAS stats and combat: melee, knockback, armor, stamina, burning/poison DOTs, death/respawn;
+- entity records, chunk simulation domains, Celestial Vault sky;
+- 51 automation tests and a deterministic simulation foundation in shadow mode.
+
+What is not yet a game loop:
+
+- Angels have no nests/convergence and their stalk/breach loop has not been PIE-validated;
+- POIs are authored/planned but not indexed/populated;
+- light/power infrastructure and cameras are not implemented;
+- items are still block proxies, so loot/crafting depth is limited;
+- save/load covers chunks and entity records, not inventories/POIs/effects;
+- performance at large render distances and 192-block height is unproven.
+
+---
+
+## 2. Product Phases
+
+The design pillars define three player phases; the milestones deliver the systems in that order.
+
+| Phase | Player experience | Roadmap milestone |
+|---|---|---|
+| Phase 1 — Vulnerability | One torch, one dark corridor, the first Angel | M1 |
+| Phase 2 — Competence | Light perimeter, first powered lights, first safe POI | M1–M2 |
+| Phase 3 — Mastery | Cameras, generators, colony, delegated watching | M3–M4 |
+
+---
+
+## 3. Milestones
+
+| ID | Milestone | Target | Confidence | Status |
+|---|---|---|---|---|
+| M0 | Foundation complete | 2026-12-09 | High | **Done** |
+| M1 | Playable Horror Slice | End Q1 2027 | Medium | In progress |
+| M2 | Systems Depth | End Q2 2027 | Medium | Not started |
+| M3 | World Scale | End Q3 2027 | Low | Not started |
+| M4 | Content Alpha | End Q4 2027 | Low | Not started |
+| M5 | Beta / Release | 2028 | Low | Not started |
+
+### M0 — Foundation complete (Done 2026-12-09)
+
+Exit criteria met:
+
+- [x] Voxel terrain, mining, placement, crafting/smelting, inventory/quickslots.
+- [x] Day/night, weather, Celestial Vault sky, UI menu/pause/settings/loading.
+- [x] Mob Blueprints, navigation, natural spawns, soft/hard despawn.
+- [x] Angel core component and `BP_WeepingAngel`.
+- [x] GAS stats/combat, armor, stamina, DOTs, knockback, death/respawn.
+- [x] Chunk simulation domains and entity records.
+- [x] 51 automation tests green; deterministic simulation foundation in shadow mode.
+- [x] Architecture index, gap register, and this roadmap exist.
+
+Known debt accepted into M1: Blueprint CDO stat drift, `LogTemp` usage, no CI, no automated PIE
+runner.
+
+### M1 — Playable Horror Slice (Target end Q1 2027, medium confidence)
+
+Goal: a 15-minute loop that a new player can complete without developer intervention.
+
+Scope:
+
+1. **Angel runtime loop**
+   - PIE-verify stalk, observation latch, contact kill, breach, and invulnerability.
+   - First Angel nest at an authored POI; dormancy/activation through entity records.
+   - Basic convergence behavior at night.
+2. **First POI**
+   - Section-local POI index and deterministic placement for one authored POI type.
+   - Loot/evidence props and a functional Angel nest.
+   - POI persisted and restored across save/load.
+3. **Light and power v1**
+   - Torch/fuel budget, first generator, first powered light.
+   - Darkness still gates Angel movement; powered light is a real resource sink.
+4. **Combat feedback**
+   - Hit VFX/SFX, damage vignette, death screen, respawn feedback.
+   - Damage types v1 (melee, projectile, explosion, fire, fall) and one death pipeline.
+5. **Save/load v2**
+   - World, chunks, entity records, player position/vitals, POI state.
+   - Continue button loads the saved state; corruption fallback.
+6. **Performance gate**
+   - 60 FPS target on the reference machine; gameplay systems under 4 ms.
+   - No new synchronous generation/remesh spikes in the 15-minute route.
+
+Exit gate:
+
+- A fresh save can be played for 15 minutes: explore → encounter → hide/fight → loot → save →
+  quit → continue with the same world state.
+- Angel contact, breach, and observation are PIE-verified with evidence.
+- Full suite green; no P0/P1 regression.
+
+### M2 — Systems Depth (Target end Q2 2027, medium confidence)
+
+Goal: replace the remaining block-proxy systems and make the economy legible.
+
+Scope:
+
+- Item registry, stacks, components, authoritative player/container inventories.
+- Data-driven recipe registry, per-furnace persistent state, validated slot transactions.
+- Loot tables with context (killer, tool, explosion), XP pipeline, death vs despawn distinction.
+- Generic status effects (duration/amplifier/immunity/stacking) on top of GAS.
+- Save schema v3: inventories, effects, furnaces, POI state; async save I/O foundation.
+- UI view models for inventory/crafting without UI-owned state.
+
+Exit gate:
+
+- Item-count conservation property tests pass.
+- Crafting/furnace outputs are deterministic and consume exact inputs.
+- Loot never uses block proxies; death drops differ from despawn.
+- Save/load round-trips inventories and active effects.
+
+### M3 — World Scale (Target end Q3 2027, low confidence)
+
+Goal: make the world technically able to carry the horror ecology at scale.
+
+Scope:
+
+- Async voxel pipeline: paletted sections, heightmaps, immutable snapshots, worker generation/
+  light/meshing/collision, revision-validated publication.
+- Incremental sky/block light and scheduled block ticks.
+- 192-block world height migration, render distance targets, LODs.
+- Async navigation snapshots/path cache; Brain activities and typed sensors.
+- POI index at scale, POI/NPC schedules, colony v1, cameras/operator, power dependencies.
+- Performance budgets verified with Unreal Insights.
+
+Exit gate:
+
+- No synchronous chunk generation/remesh on the Game Thread in the reference route.
+- Stale worker results are rejected; chunk boundary seams are covered by tests.
+- 192-height reference world meets the agreed p95/p99 frame budget.
+- 20+ active mobs plus Angel nests remain within the gameplay budget.
+
+### M4 — Content Alpha (Target end Q4 2027, low confidence)
+
+Goal: content-complete alpha.
+
+Scope:
+
+- All planned biomes/POIs, Angel nests and Source objective, colony and cameras.
+- Audio direction and implementation, UI/HUD final pass, art/lighting polish.
+- Balance pass across combat, loot, crafting, light/power, and Angel pressure.
+- Localization readiness, accessibility pass, save migration policy.
+- Release checklist and alpha gate review.
+
+Exit gate:
+
+- Feature-complete against the approved GDD scope.
+- No P0 bugs; known issues documented.
+- Localization and accessibility minimums met.
+- Alpha playtest report with go/no-go.
+
+### M5 — Beta / Release (2028, low confidence)
+
+Scope: performance hardening, certification, store pages, build pipeline, launch checklist,
+post-launch plan. Gate: `/release-checklist` and `/launch-checklist` pass.
+
+---
+
+## 4. Next Three Sprints
+
+### Sprint 01 — Architecture and horror-slice readiness (2026-12-09 → 2026-12-22)
+
+- [x] Correct engine/project paths and audit the documentation (`D:` is the real machine).
+- [x] Refresh ADR index/status and the technical gap register.
+- [x] Create this roadmap and `production/BACKLOG.md`.
+- [ ] Angel-specific PIE validation: stalk, contact, breach, dormancy.
+- [ ] Update `BP_Mob_*` CDOs so the editor no longer shows stale `MobDefinition` values.
+- [x] Add "historical/superseded" banners to older release notes.
+- [ ] Define the first POI + Angel nest authoring brief.
+
+### Sprint 02 — Async voxel foundation
+
+- [ ] Paletted section storage types and tests.
+- [ ] Heightmap types and tests.
+- [ ] Immutable chunk snapshot and revision publication types.
+- [ ] Worker generation/meshing prototype behind a CVar; no default switch.
+- [ ] Benchmark before/after on a fixed route.
+
+### Sprint 03 — Async publication and POI index
+
+- [ ] Revision-validated mesh/collision publication.
+- [ ] Cancellation/stale-result tests.
+- [ ] Section-local POI index and first POI record.
+- [ ] Entity record spatial index.
+- [ ] Angel nest activation through POI + record tickets.
+
+---
+
+## 5. Critical Path
+
+```text
+Async voxel pipeline
+  -> 192 height / large render distance
+  -> POI population at scale
+  -> Angel nests + convergence
+  -> colony/cameras/power
+  -> content alpha
+```
+
+Parallel tracks that do not block the critical path:
+
+- combat feedback/audio/UI polish;
+- typed damage + status effects;
+- item/inventory/recipe data model (needed before loot/crafting depth);
+- save schema work (starts now, integrates continuously).
+
+---
+
+## 6. Roadmap Risks
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Async voxel rewrite slips | Blocks 192 height, POI scale, performance | Land in small packages behind CVars; benchmark each package |
+| Angel runtime is not fun/readable | Identity risk | PIE-validate early in M1; iterate on light/observation feedback before content scale |
+| Solo capacity vs scope | Schedule | Cut list per milestone; no milestone without a gate |
+| Blueprint CDO drift | Misleading tuning | Runtime definitions remain authoritative; clean CDOs in Sprint 01 |
+| Documentation drift | Wrong decisions | Gap register + roadmap + backlog reviewed at each gate |
+| UE 5.8 API drift | Build breaks | Verify against installed engine source; ADR-0024 plugin is Beta |
+
+---
+
+## 7. Change Log
+
+| Date | Change |
+|---|---|
+| 2026-12-09 | Initial roadmap: M0 closed, M1–M5 defined, next three sprints, path correction |
