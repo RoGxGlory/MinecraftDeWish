@@ -2,7 +2,7 @@
 
 - Use the Unreal Automation Test Framework (`IMPLEMENT_SIMPLE_AUTOMATION_TEST`, `IMPLEMENT_COMPLEX_AUTOMATION_TEST`).
 - Test pure logic separately from actors/world where possible; use `FAutomationEditorCommonUtils` or a test world for actor behavior.
-- Naming: `MinecraftDeWish.<System>.<Behavior>` (e.g. `MinecraftDeWish.Crafting.RecipeMatches`).
+- Naming: `Lamplighter.<System>.<Behavior>` (e.g. `Lamplighter.Crafting.RecipeMatches`).
 - Every new gameplay rule gets at least one test for its core rule and one for its main edge case.
 - Required coverage areas: voxel generation/chunk boundaries, crafting/smelting, player vitals, inventory/quick slots, mob spawning, save/load.
 - Tests must be deterministic: seed random generators, avoid wall-clock time, clean up spawned actors.

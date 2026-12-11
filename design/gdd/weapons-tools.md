@@ -12,7 +12,7 @@
 
 ## 1. Overview
 
-MinecraftDeWish uses a **dedicated five-slot equipment model** (`UBaublesSystem`): one slot
+Lamplighter uses a **dedicated five-slot equipment model** (`UBaublesSystem`): one slot
 per tool class — Pickaxe, Shovel, Axe, Hoe, Sword. Each slot holds a single `FToolInstance`
 identified by a stable `ToolId` resolved through the `DT_Tools` DataTable (ADR-0007). There are
 **5 tool classes × 5 tiers = 25 tools**, and a tool's tier changes only its mesh, material and

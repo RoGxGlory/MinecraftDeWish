@@ -1,4 +1,4 @@
-# MinecraftDeWish — OpenCode Game Studio
+# Lamplighter — OpenCode Game Studio
 
 This project uses the **OpenCode Game Studio** hierarchy (directors → leads → specialists)
 installed globally in `~/.config/opencode`. Project-specific configuration lives in this
@@ -9,10 +9,10 @@ language. Code, identifiers, commit messages, and design docs stay in English.
 
 ## Technology Stack
 
-- **Engine:** Unreal Engine 5.8 (`EngineAssociation` in `MinecraftDeWish.uproject`)
+- **Engine:** Unreal Engine 5.8 (`EngineAssociation` in `Lamplighter.uproject`)
 - **Engine install (this machine):** `D:\Developpement\UE_5.8` (5.8.2; binaries `D:\Developpement\UE_5.8\Engine\Binaries\Win64`). See `.opencode/docs/technical-preferences.md` → "Unreal Engine Location" for the full path list and the (re)location procedure. UE is NOT under `C:\Program Files\Epic Games\`.
 - **Language:** C++ (primary), Blueprint (content, prototyping, designer-facing tuning)
-- **Module:** `MinecraftDeWish` (Runtime) — `Source/MinecraftDeWish/{Public,Private}`
+- **Module:** `Lamplighter` (Runtime) — `Source/Lamplighter/{Public,Private}`
 - **Plugins enabled:** `ModelingToolsEditorMode`, `GameplayAbilities`, `GameplayStateTree`,
   `StateTree`, `CommonUI`, `CelestialVault`, `DaySequence`, `EngineWire` (editor)
 - **Physics:** Chaos
@@ -27,8 +27,8 @@ language. Code, identifiers, commit messages, and design docs stay in English.
 ## Project Layout
 
 ```text
-Source/MinecraftDeWish/Public/       C++ headers (UCLASS, USTRUCT, interfaces)
-Source/MinecraftDeWish/Private/      C++ implementations
+Source/Lamplighter/Public/       C++ headers (UCLASS, USTRUCT, interfaces)
+Source/Lamplighter/Private/      C++ implementations
 Content/                             Unreal assets (Blueprints, meshes, materials, data)
 Config/                              DefaultEngine.ini, DefaultGame.ini, DefaultInput.ini
 Docs/                                Existing design & technical documentation

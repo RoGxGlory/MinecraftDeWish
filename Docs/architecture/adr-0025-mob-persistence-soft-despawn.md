@@ -11,9 +11,9 @@ Accepted
   `noActionTime`)
 - `minecraft_src/net/minecraft/world/entity/MobCategory.java` (`noDespawnDistance = 32`,
   monster `despawnDistance = 128`)
-- `Source/MinecraftDeWish/Public/MobCharacter.h`
-- `Source/MinecraftDeWish/Private/MobCharacter.cpp`
-- `Source/MinecraftDeWish/Private/World/EntityRecordSubsystem.cpp`
+- `Source/Lamplighter/Public/MobCharacter.h`
+- `Source/Lamplighter/Private/MobCharacter.cpp`
+- `Source/Lamplighter/Private/World/EntityRecordSubsystem.cpp`
 - ADR-0022 (entity records and activation)
 
 ## Context
@@ -44,7 +44,7 @@ which must survive chunk unload and save/load even when far from the player.
    restored on activation, so a persistent POI mob cannot become a natural despawn after a chunk
    reload. No new save field is needed; version 1 already stores the flag.
 6. **The decision is deterministic and testable.** `AMobCharacter::ShouldSoftDespawn` is a pure
-   static function; `MinecraftDeWish.Mobs.SoftDespawn` covers nearby, idle, persistent, jitter, and
+   static function; `Lamplighter.Mobs.SoftDespawn` covers nearby, idle, persistent, jitter, and
    radius-boundary cases.
 
 ## Consequences
@@ -77,7 +77,7 @@ which must survive chunk unload and save/load even when far from the player.
 
 ## Validation
 
-- `MinecraftDeWish.Mobs.SoftDespawn`: nearby protection, full idle time, persistent immunity,
+- `Lamplighter.Mobs.SoftDespawn`: nearby protection, full idle time, persistent immunity,
   per-entity jitter, and the exclusive radius boundary.
-- Full `MinecraftDeWish.*` suite: **51/51 Success** after the change.
+- Full `Lamplighter.*` suite: **51/51 Success** after the change.
 - Editor build succeeded with the engine relocated to `D:\Developpement\UE_5.8`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Asset validation for MinecraftDeWish.
+"""Asset validation for Lamplighter.
 
 Checks (run from repository root):
   * No spaces in asset paths under Content/.

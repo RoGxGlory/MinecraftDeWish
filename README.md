@@ -1,4 +1,4 @@
-# MinecraftDeWish
+# Lamplighter
 
 A post-apocalyptic voxel survival game built on Unreal Engine 5 — a Minecraft-like
 sandbox whose world is haunted by the Weeping Angels.
@@ -14,7 +14,7 @@ sandbox whose world is haunted by the Weeping Angels.
 
 ## 🌟 Overview
 
-**MinecraftDeWish** is a voxel engine featuring infinite procedural terrain generation, asynchronous chunk streaming, multi-tier tool progression, a dedicated **Baubles equipment system**, physical 3D item pickups with parabolic launch dropping, full **Patrix 32×32 PBR graphics** (Normal & Specular maps), dynamic quickslot opacity, daytime/nighttime environmental cycles, hostile mob AI with spider wall climbing and creeper explosions, and player vitals with XP progression.
+**Lamplighter** is a voxel engine featuring infinite procedural terrain generation, asynchronous chunk streaming, multi-tier tool progression, a dedicated **Baubles equipment system**, physical 3D item pickups with parabolic launch dropping, full **Patrix 32×32 PBR graphics** (Normal & Specular maps), dynamic quickslot opacity, daytime/nighttime environmental cycles, hostile mob AI with spider wall climbing and creeper explosions, and player vitals with XP progression.
 
 The **target game** wraps that sandbox in a horror survival loop: you never sleep, you
 carry your light with you, and the Angels can only move when they are unobserved and the

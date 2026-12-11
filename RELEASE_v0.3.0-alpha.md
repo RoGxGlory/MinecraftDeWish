@@ -1,4 +1,4 @@
-# 🎮 MinecraftDeWish — v0.3.0-alpha Pre-Release
+# 🎮 Lamplighter — v0.3.0-alpha Pre-Release
 
 > **Historical release notes (2026-11-15).** The current development build supersedes this
 > document: it adds GAS combat, entity records, soft despawn, solo spawn distribution, Celestial
@@ -17,7 +17,7 @@
 
 
 
-## 📢 Welcome to the Third Pre-Release of MinecraftDeWish!
+## 📢 Welcome to the Third Pre-Release of Lamplighter!
 
 
 
@@ -79,7 +79,7 @@ Everything below is implemented and playable in this build.
 
 - **Materials & textures**: `M_WeepingAngel_Body` / `_Face` / `_Wings` with `T_WeepingAngel_*_D` and `_N` maps; a specular pass is still outstanding (see §8 of `Docs/art/art-bible.md`).
 
-- Full design: `design/gdd/weeping-angels.md` and [Docs/weeping-angel-asset.md](https://github.com/RoGxGlory/MinecraftDeWish/blob/main/Docs/weeping-angel-asset.md).
+- Full design: `design/gdd/weeping-angels.md` and [Docs/weeping-angel-asset.md](https://github.com/RoGxGlory/Lamplighter/blob/main/Docs/weeping-angel-asset.md).
 
 
 
@@ -173,17 +173,17 @@ Everything below is implemented and playable in this build.
 
    ```bash
 
-   git clone https://github.com/RoGxGlory/MinecraftDeWish.git
+   git clone https://github.com/RoGxGlory/Lamplighter.git
 
-   cd MinecraftDeWish
+   cd Lamplighter
 
    ```
 
 2. Generate Visual Studio project files:
 
-   - Right-click `MinecraftDeWish.uproject` → **Generate Visual Studio project files**
+   - Right-click `Lamplighter.uproject` → **Generate Visual Studio project files**
 
-3. Open `MinecraftDeWish.sln` and compile (`Development Editor | Win64`).
+3. Open `Lamplighter.sln` and compile (`Development Editor | Win64`).
 
 4. Press **F5** or open the project in Unreal Editor 5.8 and hit **Play (PIE)**!
 
@@ -273,4 +273,4 @@ AI has only been used to generate documentation, comment code, and produce imple
 
 
 
-*Enjoy playing and exploring MinecraftDeWish! Feel free to open issues, submit feedback, or contribute pull requests.*
+*Enjoy playing and exploring Lamplighter! Feel free to open issues, submit feedback, or contribute pull requests.*

@@ -5,7 +5,7 @@
 	"FriendlyName": "Quick FPS Control",
 	"Description": "Adds a Max FPS selector and a stat fps toggle directly to the Level Editor toolbar.",
 	"Category": "Editor",
-	"CreatedBy": "MinecraftDeWish",
+	"CreatedBy": "Lamplighter",
 	"CanContainContent": false,
 	"IsBetaVersion": false,
 	"IsExperimentalVersion": false,

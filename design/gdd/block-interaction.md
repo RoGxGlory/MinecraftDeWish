@@ -12,7 +12,7 @@
 
 ## 1. Overview
 
-Block Interaction is the **core verb loop** of MinecraftDeWish: the player looks at a voxel, holds the mouse button, and the block breaks after a deterministic delay; right-clicks a block to place a new one; and right-clicks interactive blocks (Crafting Table, Furnace) to open their UI. Every other system — crafting, smelting, inventory, combat, XP — feeds or is fed by this loop.
+Block Interaction is the **core verb loop** of Lamplighter: the player looks at a voxel, holds the mouse button, and the block breaks after a deterministic delay; right-clicks a block to place a new one; and right-clicks interactive blocks (Crafting Table, Furnace) to open their UI. Every other system — crafting, smelting, inventory, combat, XP — feeds or is fed by this loop.
 
 The system is split across three cooperating actors:
 

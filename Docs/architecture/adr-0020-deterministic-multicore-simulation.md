@@ -10,7 +10,7 @@ Accepted
 
 ### Problem Statement
 
-MinecraftDeWish currently distributes gameplay across Unreal Actor/Component ticks and timers.
+Lamplighter currently distributes gameplay across Unreal Actor/Component ticks and timers.
 World streaming ticks at 20 Hz, mobs each own a 10 Hz timer and a 1 Hz sunlight timer, spawning
 ticks at 2 Hz, vitals tick at 4 Hz, and several pickups, projectiles, and debris actors tick every
 frame. There is no common simulation phase order, central work budget, simulation-distance gate,
@@ -22,7 +22,7 @@ multicore architecture.
 
 Minecraft provides a proven baseline: one authoritative world mutation thread, fixed server
 ticks, chunk-scoped scheduled queues, simulation-distance tickets, and specialized executors for
-world generation, lighting, loading, parsing, serialization, and I/O. MinecraftDeWish will retain
+world generation, lighting, loading, parsing, serialization, and I/O. Lamplighter will retain
 the deterministic authority model but extend parallel pure computation using UE 5.8 tasks,
 immutable snapshots, and versioned command buffers.
 
@@ -292,7 +292,7 @@ Package 1 is implemented in shadow mode plus an opt-in cadence migration:
 - `mdw.Sim.DumpTelemetry` logs scheduler counters and observed legacy cadence.
 - `mdw.Sim.Reference.Start/Stop` writes a per-frame telemetry CSV; `-SimReference=label:seconds`
   and `-SimReferenceQuit` provide a reproducible headless reference run.
-- `MinecraftDeWish.Simulation.*` covers frame-rate independence, catch-up bounds, ordering,
+- `Lamplighter.Simulation.*` covers frame-rate independence, catch-up bounds, ordering,
   coalescing, budget deferral, inactive partitions, and rollback policy.
 - First 120 s baseline: `Docs/architecture/simulation-reference-baseline-2026-12-07.md`.
 - Day/night and player vitals can run from Game Thread cadence receivers behind

@@ -1,4 +1,4 @@
-# Systems Technical Reference — MinecraftDeWish
+# Systems Technical Reference — Lamplighter
 
 This document details the C++ subsystem architecture, class hierarchy, delegates, input bindings, and integration pathways.
 
@@ -49,9 +49,9 @@ Core coordinator actor placed in the world.
   - `bool InteractWithTargetBlock()`: Proximity right-click interaction with Crafting Tables and Furnaces.
   - `uint8 GetTargetedBlockType() const`: Returns targeted block ID for UI decisions.
   - `void EnsureDropItemBound()`: Automatically binds `IA_DropItem` on the player pawn's `UEnhancedInputComponent` to execute `DropItemFromInventory`.
-  - `int32 SetRenderDistance(int32 NewRenderDistance)`: Runtime render-distance change (Minecraft-style). Clamps to `[MinRenderDistance = 2, MaxRenderDistance = 64]`, persists the value to `GameUserSettings.ini` under `[MinecraftDeWish.GameSettings] RenderDistance`, and re-runs chunk streaming when a player chunk is known. Returns the effective value.
+  - `int32 SetRenderDistance(int32 NewRenderDistance)`: Runtime render-distance change (Minecraft-style). Clamps to `[MinRenderDistance = 2, MaxRenderDistance = 64]`, persists the value to `GameUserSettings.ini` under `[Lamplighter.GameSettings] RenderDistance`, and re-runs chunk streaming when a player chunk is known. Returns the effective value.
   - `int32 GetRenderDistance() const`: Effective render distance in chunks (radius).
-  - `bool SetFastLeaves(bool bNewFastLeaves)`: Stores the player's leaf rendering preference and persists it to `GameUserSettings.ini` under `[MinecraftDeWish.GameSettings] FastLeaves`. **Currently has no visual effect**: leaf-to-leaf culling is disabled because it produced a hollow canopy with the alpha-tested leaf texture, so calling it does not remesh anything. Returns the effective value.
+  - `bool SetFastLeaves(bool bNewFastLeaves)`: Stores the player's leaf rendering preference and persists it to `GameUserSettings.ini` under `[Lamplighter.GameSettings] FastLeaves`. **Currently has no visual effect**: leaf-to-leaf culling is disabled because it produced a hollow canopy with the alpha-tested leaf texture, so calling it does not remesh anything. Returns the effective value.
   - `bool GetFastLeaves() const`: Current stored leaf rendering preference.
   - `bool IsBlockTransparent(uint8 BlockID) const`: Both the "can you see through it" query and the face-culling rule — a face is generated when the neighbouring block is transparent. There is no separate `IsFaceVisible`; a face behind a leaf is always generated because the leaf texture is alpha-tested.
   - `const FVoxelFrameStats& GetLastFrameStats() const`: Streaming cost measured during the previous tick (streaming / generation / mesh / remesh milliseconds plus chunk counters). Diagnostic only.
@@ -118,7 +118,7 @@ on the Game Thread.
   `mdw.Sim.MigrateVitals`; master `mdw.Sim.MigrateAll` forces both for reference runs, so set it
   to `0` before using per-path rollback. Default is `0` (legacy timers) until state equivalence is
   automated. A missing receiver or disabled scheduler automatically restores the legacy path.
-- **Tests**: `MinecraftDeWish.Simulation.*` covers frame-rate independence, catch-up bounds,
+- **Tests**: `Lamplighter.Simulation.*` covers frame-rate independence, catch-up bounds,
   deterministic ordering, coalescing, budget deferral, and inactive partitions.
 - **Not implemented yet**: worker domains, snapshots, command buffers, chunk tickets, and
   migration of gameplay timers. Those remain gated by
@@ -385,7 +385,7 @@ player. GDD: `design/gdd/natural-spawning.md`.
     `ECC_WorldStatic` floor trace, and `EntityTicking | CollisionActive` before spawning.
 - **Determinism**: no `FMath::Rand` in the natural cycle; angle, distance, type, group size, yaw,
   and jitter all come from the seeded stream.
-- **Validation**: `MinecraftDeWish.Mob.SpawnConditions` covers defaults, floor classification,
+- **Validation**: `Lamplighter.Mob.SpawnConditions` covers defaults, floor classification,
   caps, weighted selection, group bounds, and seed reproduction.
 
 ---
@@ -404,7 +404,7 @@ and a native behavior component. It does not use the generic mob goal scheduler.
 - **Poses**: swaps between Idle/Stalk/Attack static meshes by state.
 - **Invulnerability**: `FMobDefinition::bInvulnerable` until `SetInvulnerable(false)`.
 - **Asset**: `Content/Blueprints/Mobs/BP_WeepingAngel.uasset`.
-- **Tests**: `MinecraftDeWish.Angel.ObservationRules`, `MinecraftDeWish.Angel.Definition`.
+- **Tests**: `Lamplighter.Angel.ObservationRules`, `Lamplighter.Angel.Definition`.
 
 ### 10.2 Elemental mobs (`ARockElementalCharacter`, `AEyeElementalCharacter`)
 
@@ -427,7 +427,7 @@ skeletal mesh and are direct children of `AMobCharacter`.
   `NS_EyeLaserPlasma` variant is kept as a fallback. Damage remains on the elemental.
 - **Placement**: `MobSpawnerSystem` default weights are Rock 40 / Eye 25 / Spider 20 / Creeper 15,
   with class paths `BP_Mob_RockElemental` and `BP_Mob_EyeElemental`.
-- **Tests**: `MinecraftDeWish.Mobs.ElementalDefinitions`, `MinecraftDeWish.Mobs.EyeStoneOrbit`.
+- **Tests**: `Lamplighter.Mobs.ElementalDefinitions`, `Lamplighter.Mobs.EyeStoneOrbit`.
 
 ### 11. `AMobCharacter` (`ACharacter`)
 Autonomous hostile creature pawn.
@@ -610,7 +610,7 @@ are recorded in ADR-0003.
 ## Sky and Time-of-Day (Celestial Vault)
 
 - **Owner**: `ACelestialVaultDaySequenceActor` (engine plugin `CelestialVault`, depends on
-  `DaySequence`). Enabled in `MinecraftDeWish.uproject` since 2026-12-07. See
+  `DaySequence`). Enabled in `Lamplighter.uproject` since 2026-12-07. See
   `Docs/architecture/adr-0024-celestial-vault-sky.md`.
 - **Placement**: one instance in `/Game/FirstPerson/Lvl_FirstPersonTest` at the origin, configured
   with `DSCA_CelestialVault`, `DT_HYGCatalog_10K`, `DT_SolarSystemPlanets`, latitude 48.85 /

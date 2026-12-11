@@ -1,4 +1,4 @@
-# Weather Asset Parameters — MinecraftDeWish
+# Weather Asset Parameters — Lamplighter
 
 **Last updated:** 2026-11-11
 **Owner:** Technical Artist

@@ -348,7 +348,7 @@ build order and as the remaining ecology/authoring checklist. Each step must be 
 10. **Camera observation** — requires the NPC operator system first.
 
 Steps 1–7 are testable without any other new system. Every step needs an automation test
-(`MinecraftDeWish.Angels.*`) per `.opencode/rules/test-standards.md`.
+(`Lamplighter.Angels.*`) per `.opencode/rules/test-standards.md`.
 
 ---
 

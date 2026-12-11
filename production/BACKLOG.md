@@ -171,7 +171,7 @@ The live board is `production/KANBAN.md` §4. S01 holds `AI-01`, `CONTENT-01`, `
 - The new `BP_Mob_RockElemental` / `BP_Mob_EyeElemental` already inherit the C++ defaults; only
   the legacy Spider/Creeper/Angel Blueprints still need the inspector pass.
 - Verify runtime `InitializeMob` no longer needs to correct the displayed stats.
-- Re-run `MinecraftDeWish.Mob.SpawnConditions` and `Mobs.SoftDespawn`.
+- Re-run `Lamplighter.Mob.SpawnConditions` and `Mobs.SoftDespawn`.
 
 ### VOX-01 / VOX-02 — Paletted storage + heightmaps
 

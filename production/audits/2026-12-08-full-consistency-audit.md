@@ -39,7 +39,7 @@ Validation after the changes: editor build **Succeeded**, full automation suite 
 | 10 | `MOB_REGISTRY` said "all four hostile types" while listing five | Registry has Zombie, Skeleton, Spider, Creeper, Weeping Angel | Clarified: four classic Monster types; Angel is a separate predator |
 | 11 | GAS rule still said "once the relevant system is GAS-based" | `Docs/technical-contract.md` rule 7 | Updated: player and mobs are GAS-based since ADR-0023 |
 | 12 | Natural spawning GDD still described 1-4 groups and 4 attempts | `natural-spawning.md` before this pass | Updated to solo distribution, 6 attempts, physical floor trace, predicted-height check, soft despawn |
-| 13 | No Minecraft-style soft despawn/persistence policy | ADR-0022 records and gap register §4; `Mob.checkDespawn` in `minecraft_src` | Implemented `bPersistent`, `NoActionTime`, `SoftDespawnDistance/Time`, deterministic despawn, record round-trip, ADR-0025 and `MinecraftDeWish.Mobs.SoftDespawn` |
+| 13 | No Minecraft-style soft despawn/persistence policy | ADR-0022 records and gap register §4; `Mob.checkDespawn` in `minecraft_src` | Implemented `bPersistent`, `NoActionTime`, `SoftDespawnDistance/Time`, deterministic despawn, record round-trip, ADR-0025 and `Lamplighter.Mobs.SoftDespawn` |
 
 ## Remaining inconsistencies / open items
 
@@ -67,7 +67,7 @@ Reference: `minecraft_src/net/minecraft/world/entity/Mob.java` (`checkDespawn`),
   unload and save/load.
 - Hard despawn at 128 blocks remains.
 - ADR: `Docs/architecture/adr-0025-mob-persistence-soft-despawn.md`.
-- Test: `MinecraftDeWish.Mobs.SoftDespawn`; full suite **51/51**.
+- Test: `Lamplighter.Mobs.SoftDespawn`; full suite **51/51**.
 
 ## Verification
 

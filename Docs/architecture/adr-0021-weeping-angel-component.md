@@ -10,8 +10,8 @@ Accepted
 - `design/gdd/angels.md`
 - `Docs/architecture/adr-0009-mob-behavior-architecture.md`
 - `Docs/architecture/adr-0019-mob-blueprint-architecture.md`
-- `Source/MinecraftDeWish/Public/AI/WeepingAngelComponent.h`
-- `Source/MinecraftDeWish/Public/AI/WeepingAngelRules.h`
+- `Source/Lamplighter/Public/AI/WeepingAngelComponent.h`
+- `Source/Lamplighter/Public/AI/WeepingAngelRules.h`
 
 ## Context
 
@@ -85,8 +85,8 @@ faithful to a statue that moves only when unobserved.
 
 ## Validation
 
-- `MinecraftDeWish.Angel.Definition` pins the Angel definition flags.
-- `MinecraftDeWish.Angel.ObservationRules` covers cone, range, latch, light gate, noise
+- `Lamplighter.Angel.Definition` pins the Angel definition flags.
+- `Lamplighter.Angel.ObservationRules` covers cone, range, latch, light gate, noise
   attenuation, and contact distance.
 - `BP_WeepingAngel` compiles with `AngelPoseMesh` and `AngelBehavior`; `MobType`,
   `AIControllerClass`, `AutoPossessAI`, capsule, movement, and yaw offset were verified through

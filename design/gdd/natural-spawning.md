@@ -165,11 +165,11 @@ a torch within `TorchLightRadius`.
 5. Weather multiplier changes attempt count without changing cap accounting.
 6. A missing mob class falls back to a valid initialized mob, not a null actor.
 7. Despawn removes mobs beyond the hard distance before cap evaluation.
-8. `MinecraftDeWish.Mob.SpawnConditions` covers defaults, floor classification, caps, weighted
+8. `Lamplighter.Mob.SpawnConditions` covers defaults, floor classification, caps, weighted
    selection, group bounds, and seed determinism.
 9. With `bSoloSpawnDistribution` on, each spawn is a single mob at its own angle/distance; no two
    spawns share an anchor.
 10. A natural mob left idle beyond 32 blocks despawns after at least 30 s; a persistent mob does
     not despawn and survives record reload.
-11. `MinecraftDeWish.Mobs.SoftDespawn` covers the nearby, idle, persistent, jitter, and boundary
+11. `Lamplighter.Mobs.SoftDespawn` covers the nearby, idle, persistent, jitter, and boundary
     cases.

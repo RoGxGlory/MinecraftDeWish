@@ -92,4 +92,4 @@ Contact DPS is `5 / 2.0 = 2.5 HP/s` if the player stays in range.
 - [ ] A 10-damage hit is mitigated to 9.68 by the 4 armor.
 - [ ] The mob does not burn in daylight.
 - [ ] Death drops 2–4 cobblestone and rolls the 15% iron core.
-- [ ] `MinecraftDeWish.Mobs.ElementalDefinitions` passes.
+- [ ] `Lamplighter.Mobs.ElementalDefinitions` passes.

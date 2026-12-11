@@ -11,10 +11,10 @@ Accepted
 - `Docs/SYSTEMS_REFERENCE.md` §8
 - `Docs/MINECRAFT_REFERENCE_MAP.md` §8
 - `Docs/architecture/minecraft-gap-register.md` §11
-- `Source/MinecraftDeWish/Public/GAS/CharacterAttributeSet.h`
-- `Source/MinecraftDeWish/Public/GAS/CharacterGameplayEffects.h`
-- `Source/MinecraftDeWish/Public/PlayerVitalSystem.h`
-- `Source/MinecraftDeWish/Public/MobCharacter.h`
+- `Source/Lamplighter/Public/GAS/CharacterAttributeSet.h`
+- `Source/Lamplighter/Public/GAS/CharacterGameplayEffects.h`
+- `Source/Lamplighter/Public/PlayerVitalSystem.h`
+- `Source/Lamplighter/Public/MobCharacter.h`
 
 ## Context
 
@@ -32,7 +32,7 @@ Blueprint was rejected: it is unnecessary content surgery for the same result.
 ## Decision
 
 1. **Enable GAS as a project dependency.** `GameplayAbilities` is enabled in
-   `MinecraftDeWish.uproject`; `GameplayAbilities`, `GameplayTasks`, and `GameplayTags` are module
+   `Lamplighter.uproject`; `GameplayAbilities`, `GameplayTasks`, and `GameplayTags` are module
    dependencies.
 2. **One shared `UCharacterAttributeSet` for the player and all enemies.** It owns
    `Health`, `MaxHealth`, `Stamina`, `MaxStamina`, `Armor`, `AttackPower`, `MoveSpeed`, and the meta
@@ -134,28 +134,28 @@ Blueprint was rejected: it is unnecessary content surgery for the same result.
 
 ## Validation
 
-- `MinecraftDeWish.GAS.AttributeClamp` verifies initialization and clamping for health, stamina,
+- `Lamplighter.GAS.AttributeClamp` verifies initialization and clamping for health, stamina,
   and armor.
-- `MinecraftDeWish.GAS.ArmorFormula` pins the zero-toughness Minecraft armor curve.
-- `MinecraftDeWish.GAS.DamageEffect` applies real damage/healing effects to a test ASC and verifies
+- `Lamplighter.GAS.ArmorFormula` pins the zero-toughness Minecraft armor curve.
+- `Lamplighter.GAS.DamageEffect` applies real damage/healing effects to a test ASC and verifies
   lethal clamping.
-- `MinecraftDeWish.GAS.MobDamageThroughEffects` verifies zombie armor, GAS health writes,
+- `Lamplighter.GAS.MobDamageThroughEffects` verifies zombie armor, GAS health writes,
   `SetHealthValue`, death at zero health, and physical knockback (velocity after a world tick).
-- `MinecraftDeWish.Mob.SpawnConditions` verifies the solo defaults (6 attempts, group size 1) and
+- `Lamplighter.Mob.SpawnConditions` verifies the solo defaults (6 attempts, group size 1) and
   the solo-distribution switch.
-- `MinecraftDeWish.GAS.PlayerVitalsThroughBlueprint` spawns the real
+- `Lamplighter.GAS.PlayerVitalsThroughBlueprint` spawns the real
   `BP_HorrorCharacter`, confirms the runtime ASC/attribute set, and exercises damage, healing,
   armor mitigation, stamina consumption, and kill.
-- `MinecraftDeWish.GAS.DamageOverTime` verifies periodic burning/poison ticks, poison's 1 HP floor,
+- `Lamplighter.GAS.DamageOverTime` verifies periodic burning/poison ticks, poison's 1 HP floor,
   and the effect period/timer.
-- `MinecraftDeWish.Combat.PlayerMeleeHitsMob` spawns the real `BP_HorrorCharacter`, a possessed
+- `Lamplighter.Combat.PlayerMeleeHitsMob` spawns the real `BP_HorrorCharacter`, a possessed
   controller, and a zombie; `TryMeleeAttack()` must damage it and apply knockback.
-- `MinecraftDeWish.Combat.MobHitsPlayer` verifies spider melee damage and poison application on the
+- `Lamplighter.Combat.MobHitsPlayer` verifies spider melee damage and poison application on the
   real player Blueprint.
-- `MinecraftDeWish.Combat.MobGrounding` verifies the mesh feet track the scaled capsule bottom for
+- `Lamplighter.Combat.MobGrounding` verifies the mesh feet track the scaled capsule bottom for
   zombie and spider capsules.
-- `MinecraftDeWish.GAS.PlayerVitalsThroughBlueprint` also verifies kill and respawn restoration.
-- Full `MinecraftDeWish.*` suite: **51/51 Success** (2026-12-09, after soft despawn); editor build succeeded.
+- `Lamplighter.GAS.PlayerVitalsThroughBlueprint` also verifies kill and respawn restoration.
+- Full `Lamplighter.*` suite: **51/51 Success** (2026-12-09, after soft despawn); editor build succeeded.
 - Runtime PIE checks on `Lvl_FirstPersonTest`:
   - mob mesh relative Z tracks the scaled capsule bottom (zombie -90, spider -60);
   - injected `IA_Break` tap and 0.8 s hold damage a zombie (20 → 17.06) and apply knockback;

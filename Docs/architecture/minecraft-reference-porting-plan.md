@@ -8,11 +8,11 @@ Reference catalog: `Docs/MINECRAFT_REFERENCE_MAP.md`
 ## Objective
 
 Use Minecraft 26.3 as the production-proven technical and behavioral reference for applicable
-MinecraftDeWish systems, then upgrade those systems for UE 5.8, native C++ data locality,
+Lamplighter systems, then upgrade those systems for UE 5.8, native C++ data locality,
 deterministic multicore computation, and the project's horror-survival design.
 
 This is a migration plan, not a parity checklist. Each work package must preserve project GDD
-decisions and explicitly record where MinecraftDeWish diverges.
+decisions and explicitly record where Lamplighter diverges.
 
 ## Definition of a Completed Port
 
@@ -94,9 +94,9 @@ must have:
 
 ### Package 1 evidence (2026-12-07)
 
-- `MinecraftDeWishEditor` build succeeded on UE 5.8.2 (CL 56702186).
-- Seven `MinecraftDeWish.Simulation.*` tests passed, including cadence rollback policy.
-- Full `MinecraftDeWish.*` run: **22/22 passed** at the time (2026-12-07). The wind-persistence test was corrected to
+- `LamplighterEditor` build succeeded on UE 5.8.2 (CL 56702186).
+- Seven `Lamplighter.Simulation.*` tests passed, including cadence rollback policy.
+- Full `Lamplighter.*` run: **22/22 passed** at the time (2026-12-07). The wind-persistence test was corrected to
   create a real `UGameInstance` through `FTestWorldWrapper`, preserving
   `UGameSettingsSubsystem` as the single writer.
 - Shadow expected cadence is synthetic and aggregated per path. It is not yet proof of
@@ -214,7 +214,7 @@ must have:
 - Step-up 1, drop 3, diagonal corner cutting refused, partial path to closest reachable node.
 - Chase repaths every 0.45 s or after a 2-block target move; stuck path clears after 0.8 s.
 - Runtime budget: 256 visited nodes, path cost 96, radius 48.
-- Six `MinecraftDeWish.Navigation.*` tests pass.
+- Six `Lamplighter.Navigation.*` tests pass.
 - Still deferred: async worker jobs, path cache, spider climb evaluator, door/water traversal,
   wander pathing, and revision-aware snapshots.
 
@@ -246,7 +246,7 @@ must have:
 - `TickAIStateMachine` now builds candidates from memory and range instead of hard-coded
   transitions; existing Chase/Attack/Flee/Explode/Wander functions execute the selected goal.
 - Perception refresh staggered per mob; default target memory 5 s.
-- Five `MinecraftDeWish.AI.*` tests pass; full suite **33/33** at the time (2026-12-07).
+- Five `Lamplighter.AI.*` tests pass; full suite **33/33** at the time (2026-12-07).
 - Still deferred: shared sensor broadphase, typed multi-sensor rates, Brain activities/ schedules,
   last-seen pathing, StateTree task migration, and server-authoritative perception.
 

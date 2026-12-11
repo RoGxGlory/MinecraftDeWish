@@ -12,7 +12,7 @@
 
 ## 1. Overview
 
-MinecraftDeWish uses a **dedicated five-slot equipment model** (`UBaublesSystem`) that keeps
+Lamplighter uses a **dedicated five-slot equipment model** (`UBaublesSystem`) that keeps
 tools out of the hotbar. Each tool class owns a permanent slot — Pickaxe, Shovel, Axe, Hoe,
 Sword — and the system **auto-selects** the right tool from the targeted block or mob category,
 swapping the held viewmodel mesh without spawning or destroying actors. Tools are **StaticMesh

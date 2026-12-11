@@ -22,7 +22,7 @@ frame time; it does not yet prove scheduler cost isolation or per-instance timer
 
 ```powershell
 & 'D:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' `
-  'D:\Developpement\MinecraftDeWish\MinecraftDeWish.uproject' `
+  'D:\Developpement\MinecraftDeWish\Lamplighter.uproject' `
   -game '/Game/FirstPerson/Lvl_FirstPersonTest' `
   -windowed -resx=1280 -resy=720 -NoSplash -NoSound -Unattended -NoPause `
   -stdout -log -SimReference=stationary-120:120 -SimReferenceQuit
@@ -82,7 +82,7 @@ The default remains legacy (`0`) until per-instance state equivalence is automat
 
 ```powershell
 & 'D:\Developpement\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' `
-  'D:\Developpement\MinecraftDeWish\MinecraftDeWish.uproject' `
+  'D:\Developpement\MinecraftDeWish\Lamplighter.uproject' `
   -game '/Game/FirstPerson/Lvl_FirstPersonTest' `
   -windowed -resx=1280 -resy=720 -NoSplash -NoSound -Unattended -NoPause `
   -stdout -log -ExecCmds="mdw.Sim.MigrateAll 1" `

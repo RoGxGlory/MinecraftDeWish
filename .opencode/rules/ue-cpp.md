@@ -1,6 +1,6 @@
 # Unreal C++ Rules
 
-Applies to `Source/MinecraftDeWish/**`.
+Applies to `Source/Lamplighter/**`.
 
 - Use `UCLASS()`, `USTRUCT()`, `UENUM()`, `UPROPERTY()`, `UFUNCTION()` and `GENERATED_BODY()` correctly.
 - Never `new` / `delete` a `UObject`. Use `NewObject<>`, `CreateDefaultSubobject<>`, `TObjectPtr<>`.

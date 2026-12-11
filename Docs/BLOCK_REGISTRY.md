@@ -1,4 +1,4 @@
-# Block Registry — MinecraftDeWish
+# Block Registry — Lamplighter
 
 Complete registry of all voxel block types, texture mappings, collision modes, hardness, and tool affinities.
 

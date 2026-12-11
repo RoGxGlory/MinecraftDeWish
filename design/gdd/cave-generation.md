@@ -649,7 +649,7 @@ $$P(\text{reach}) = 1 - (1 - V_{cave})^{D_{max}},\qquad D_{max} = 40,\ V_{cave} 
 $$P(\text{reach}) = 1 - 0.945^{40} = 0.895$$
 
 Effective entrance rate: `CaveEntranceChunkChance × P(reach) = 0.08 × 0.895 ≈ 0.072` per chunk
-→ **1 entrance per ~14 chunks**. The `MinecraftDeWish.Cave.Entrance` probe reports the real rate
+→ **1 entrance per ~14 chunks**. The `Lamplighter.Cave.Entrance` probe reports the real rate
 (AC 13); adjust `CaveEntranceChunkChance` from that measurement, not from this estimate.
 
 ### 4.8 Mineshaft lattice
@@ -693,7 +693,7 @@ Target band: **`CaveVolumeTarget = 5.0 %`, tolerance ± 1.5 %** (accepted range 
 Below 3.5 % the underground stops being a network and becomes isolated pockets; above 6.5 % it
 becomes a sponge that no longer reads as rock.
 
-**Calibration procedure (mandatory before shipping a change):** run `MinecraftDeWish.Cave.Volume`
+**Calibration procedure (mandatory before shipping a change):** run `Lamplighter.Cave.Volume`
 over 64 chunks at three seeds, compare against the table, and adjust **thresholds** (via the
 radius/volume inversions in §4.3–4.5), never radii, unless the change is intentionally a
 readability change.
@@ -929,7 +929,7 @@ All values live in `FVoxelCaveParams` (`USTRUCT`, `UPROPERTY(EditAnywhere)` with
 
 ## 8. Acceptance Criteria
 
-Each criterion is verifiable by an Unreal Automation Test (`MinecraftDeWish.Cave.*`) or by the
+Each criterion is verifiable by an Unreal Automation Test (`Lamplighter.Cave.*`) or by the
 named probe, and is pass/fail — no "should feel".
 
 1. **Determinism.** Generating the same `(WorldSeed, GeneratorVersion)` twice, in two different
@@ -938,7 +938,7 @@ named probe, and is pass/fail — no "should feel".
 2. **Border continuity.** For any pair of horizontally adjacent chunks generated in either
    order, the 16×`ChunkHeight` voxel column on the shared plane is identical in both. Verified
    for tunnels, noodles, caverns, ravines, mineshafts and dungeons.
-3. **Calibration constants.** The `MinecraftDeWish.Cave.Volume` probe reports a measured
+3. **Calibration constants.** The `Lamplighter.Cave.Volume` probe reports a measured
    `NoiseGradient` and `Sigma` within 10 % of `1.0` and `0.30` on the shipped `FVoxelNoise`. A
    deviation fails the test and requires re-deriving the shipped thresholds.
 4. **Surface integrity.** No carved voxel satisfies `Z > TerrainHeight − CaveSurfaceCap`, with
@@ -952,12 +952,12 @@ named probe, and is pass/fail — no "should feel".
    `1.9 ± 0.4` blocks radius at default `TunnelRadius = 1.9` and `TunnelFrequency = 1/32`.
 8. **Connectivity.** A flood fill over the carved volume of 64 chunks finds that ≥ 60 % of carved
    voxels belong to a connected component spanning ≥ 48 blocks on its longest axis.
-9. **Angel pockets.** The `MinecraftDeWish.Cave.Pocket` probe reports ≥ 1 pocket (≥ 3×3×3 air,
+9. **Angel pockets.** The `Lamplighter.Cave.Pocket` probe reports ≥ 1 pocket (≥ 3×3×3 air,
    narrowest connection ≤ 2 voxels) per 32 blocks of tunnel centreline, over 64 chunks.
 10. **Traversability.** A 1×2×1 agent flood-filling from a sample entrance reaches ≥ 55 % of
     carved voxels. Passages narrower than 2 blocks of clearance are permitted but must not
     dominate the network.
-11. **Volume fraction.** `MinecraftDeWish.Cave.Volume` over 64 chunks × 3 seeds reports total
+11. **Volume fraction.** `Lamplighter.Cave.Volume` over 64 chunks × 3 seeds reports total
     carved volume in `[3.5 %, 6.5 %]`, with `CaveVolumeTarget = 5.0 %` as the centre.
 12. **Entrance validity.** Every generated entrance shaft (a) reaches a carved voxel within
     `EntranceMaxShaftDepth`, (b) has a Dirt rim of `EntranceRimRadius`, (c) is fully contained in

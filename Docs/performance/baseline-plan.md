@@ -1,13 +1,13 @@
 # Performance Baseline Plan
 
-**Project:** MinecraftDeWish (Unreal Engine 5.8, Windows PC, single-player)
+**Project:** Lamplighter (Unreal Engine 5.8, Windows PC, single-player)
 **Status:** Draft — P0 deliverable (sprint-00 T3)
 **Owner:** Performance Analyst (with Technical Director)
 **Date:** 2026-11-10
 **References:**
 - `Docs/architecture/voxel-performance-plan.md` (lots, budgets, measurement protocol)
 - `Docs/architecture/adr-0001-lumen-mandatory.md` (hardware floor, Lumen policy)
-- `Source/MinecraftDeWish/Public/VoxelBenchSubsystem.h` (per-frame CSV recorder)
+- `Source/Lamplighter/Public/VoxelBenchSubsystem.h` (per-frame CSV recorder)
 - `production/sprints/sprint-00.md` (T3)
 
 This document defines the **reproducible baseline** that every later optimisation claim
@@ -47,7 +47,7 @@ per `voxel-performance-plan.md` §4.
 
 | Item | Value |
 | --- | --- |
-| Engine | Unreal Engine 5.8 (pinned in `MinecraftDeWish.uproject`) |
+| Engine | Unreal Engine 5.8 (pinned in `Lamplighter.uproject`) |
 | Build config | **Test** (keeps stats and trace; Shipping is for final validation only) |
 | Scalability preset | `@1` (Low) for the reference run; `@0` (Potato) is a separate floor check |
 | Render distance | 8 chunks (default in code; `GetRenderDistance()`) |
@@ -71,7 +71,7 @@ scale, render distance 4, targeting 30 fps. This is a **smoke** check, not a gat
 
 ### 3.1 Build and launch
 
-1. Build the **Test** target (`MinecraftDeWishEditor` is not used; use the game target).
+1. Build the **Test** target (`LamplighterEditor` is not used; use the game target).
 2. Launch with the profiling flags in §7.1 (at minimum `-trace=cpu,gpu,counters,memory,bookmark`).
 3. Confirm the GPU is the GTX 1060 in `stat unit` / Task Manager before recording.
 4. Disable overlays (Discord, Steam, GeForce Experience) and background recording.

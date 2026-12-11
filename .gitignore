@@ -81,8 +81,8 @@ DerivedDataCache/*
 implementation_plan.md
 walkthrough.md
 .aider*
-Automation_MinecraftDeWish.slnx
-MinecraftDeWish.slnx
+Automation_Lamplighter.slnx
+Lamplighter.slnx
 
 # OpenCode Game Studio ephemeral state
 production/session-state/
@@ -91,8 +91,8 @@ production/session-logs/
 # EngineWire plugin (installed from release, not source)
 Plugins/EngineWire/
 
-Automation_MinecraftDeWish.slnx
-MinecraftDeWish.slnx
+Automation_Lamplighter.slnx
+Lamplighter.slnx
 
 # CC0 reference packs (downloaded, not committed)
 /Content/Reference/CC0/

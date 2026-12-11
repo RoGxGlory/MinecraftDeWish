@@ -2,7 +2,7 @@
 
 This document captures the Blueprint-side assets and wiring required for the mob overhaul.
 C++ changes (bCanEverTick=false, timer-based updates, anim state exposure, TSubclassOf
-spawner, FMobTableRow, static-mesh Elementals) live in `Source/MinecraftDeWish`. The
+spawner, FMobTableRow, static-mesh Elementals) live in `Source/Lamplighter`. The
 Elemental assets are now authored; the remaining checklist items are runtime verification.
 
 ## 0. Blender source (already produced)

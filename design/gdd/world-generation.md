@@ -263,7 +263,7 @@ that lands step 4 of the POI build order.
    `RemeshQueue` and rebuilt at `MaxChunkRemeshesPerTick` (8) per tick.
 
 `SetRenderDistance(NewRenderDistance)` clamps to `[2, 64]`, persists the value
-to `GameUserSettings.ini` under `[MinecraftDeWish.GameSettings] RenderDistance`,
+to `GameUserSettings.ini` under `[Lamplighter.GameSettings] RenderDistance`,
 and re-runs streaming when a player chunk is known.
 
 ### 3.9 Meshing (per chunk)

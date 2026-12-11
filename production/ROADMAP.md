@@ -18,7 +18,7 @@ with an explicit confidence; they move only when a gate fails or scope is cut.
 |---|---|
 | Product stage | Production — Alpha foundation |
 | Last release | `v0.3.0-alpha` (2026-11-15), superseded by current development build |
-| Build | `MinecraftDeWishEditor` builds on UE 5.8.2 at `D:\Developpement\UE_5.8` |
+| Build | `LamplighterEditor` builds on UE 5.8.2 at `D:\Developpement\UE_5.8` |
 | Automation | **52/52 Success** (2026-12-09) |
 | Working tree | Clean after the docs sync and the day/night start fix (2026-12-09) |
 | Core architecture | ADR-0020 (simulation), ADR-0021 (Angel), ADR-0022 (records), ADR-0023 (GAS combat), ADR-0024 (Celestial Vault), ADR-0025 (soft despawn) |

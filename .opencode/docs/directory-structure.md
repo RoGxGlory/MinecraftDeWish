@@ -4,11 +4,11 @@ This project keeps the Unreal layout and adds the studio's design/production fol
 Do not move existing Unreal folders to match a generic template.
 
 ```text
-MinecraftDeWish/
+Lamplighter/
 ├── AGENTS.md                       # Studio instructions for this project
-├── MinecraftDeWish.uproject        # UE 5.8 project descriptor
+├── Lamplighter.uproject        # UE 5.8 project descriptor
 ├── Source/
-│   └── MinecraftDeWish/
+│   └── Lamplighter/
 │       ├── Public/                 # C++ headers
 │       └── Private/                # C++ implementations
 ├── Content/                        # Unreal assets, Blueprints, DataTables, maps

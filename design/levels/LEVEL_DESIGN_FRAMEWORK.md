@@ -1,4 +1,4 @@
-# Level Design Framework — MinecraftDeWish
+# Level Design Framework — Lamplighter
 
 | Field | Value |
 |---|---|
@@ -76,7 +76,7 @@ asset. This is what makes "authored but procedural" affordable.
 An infinite voxel world is unnavigable unless the player can build a mental map. Kevin
 Lynch's *Image of the City* gives the only vocabulary that survives procedural generation.
 
-| Lynch element | In MinecraftDeWish | Generation rule |
+| Lynch element | In Lamplighter | Generation rule |
 |---|---|---|
 | **Landmark** | A POI, a mountain peak, a dead tree taller than the canopy, a radio tower | One landmark visible per ~200 blocks; must be visible **above** the canopy |
 | **Path** | A road, a river of sand, a cleared trail, a cut through a forest | Villages generate roads; other paths are terrain-made, deliberately weak |

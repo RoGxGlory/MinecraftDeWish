@@ -1,4 +1,4 @@
-# Game Concept — MinecraftDeWish
+# Game Concept — Lamplighter
 
 | Field | Value |
 |---|---|
@@ -12,7 +12,7 @@
 
 ## 1. Overview
 
-**MinecraftDeWish** is a first-person voxel survival game: a Minecraft-like sandbox set in
+**Lamplighter** is a first-person voxel survival game: a Minecraft-like sandbox set in
 a post-apocalyptic world where the **Weeping Angels** are the dominant predator. The player
 mines, crafts, builds and automates exactly as they would in a block game — but every dark
 place is inhabited by creatures that can only move when nobody is looking at them. The game

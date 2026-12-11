@@ -1,8 +1,8 @@
 # Documentation Audit — 2026-11-09
 
 **Scope:** `Docs/` (24 files), the four root documents (`README.md`, `PRE_RELEASE.md`,
-`RELEASE_v0.2.0-alpha.md`, `AGENTS.md`), `Source/MinecraftDeWish` (18 classes,
-~7,000 lines), `Config/`, `MinecraftDeWish.uproject`, and the `Content/` tree.
+`RELEASE_v0.2.0-alpha.md`, `AGENTS.md`), `Source/Lamplighter` (18 classes,
+~7,000 lines), `Config/`, `Lamplighter.uproject`, and the `Content/` tree.
 **Auditor:** studio session at commit `48fd854` plus the fixes recorded below.
 **Status:** factual fixes applied and **uncommitted**. Design work is tracked separately
 in `design/`.
@@ -37,9 +37,9 @@ Findings that were **factually wrong** (doc said X, code does Y).
 | F | Containers | `SYSTEMS_REFERENCE`: chest / crate / barrel / backpack containers | No container class in `Source/`; only hover tracking exists | README corrected; container design deferred |
 | G | Water | `BLOCK_REGISTRY`: `Water`, bucket tool, durability 100 | No bucket, no fluid simulation | Marked **not implemented** |
 | H | Release status | v0.2: “Everything below is implemented and playable” | Same page marks four features `(WIP)` | Release notes frozen; banner points at `Docs/` for current state |
-| I | Project metadata | Project named “MinecraftDeWish” | `DefaultGame.ini`: `ProjectName=First Person BP Game Template` | Renamed to `MinecraftDeWish` |
+| I | Project metadata | Project named “Lamplighter” | `DefaultGame.ini`: `ProjectName=First Person BP Game Template` | Renamed to `Lamplighter` |
 | J | Packaging | — | Cooks `/Game/Blueprints` (does not exist) and omitted `/Game/Variant_Horror` + `Lvl_Horror` | Dead cook path removed; horror assets cooked explicitly |
-| K | Unused plugin | — | `ChaosVehiclesPlugin` enabled, never used | Disabled in `MinecraftDeWish.uproject` |
+| K | Unused plugin | — | `ChaosVehiclesPlugin` enabled, never used | Disabled in `Lamplighter.uproject` |
 
 ---
 
@@ -81,8 +81,8 @@ Not wrong, simply absent.
 | `PRE_RELEASE.md` | Archive banner (v0.1) |
 | `RELEASE_v0.2.0-alpha.md` | Archive banner (v0.2) |
 | `README.md` | Repositioned as post-apocalyptic horror survival; status callout; drop key corrected to `A`; container claim removed; documentation index rebuilt |
-| `Config/DefaultGame.ini` | `ProjectName=MinecraftDeWish`; dead `/Game/Blueprints` cook path removed; `/Game/Variant_Horror` and `Lvl_Horror` added to cook |
-| `MinecraftDeWish.uproject` | `ChaosVehiclesPlugin` disabled |
+| `Config/DefaultGame.ini` | `ProjectName=Lamplighter`; dead `/Game/Blueprints` cook path removed; `/Game/Variant_Horror` and `Lvl_Horror` added to cook |
+| `Lamplighter.uproject` | `ChaosVehiclesPlugin` disabled |
 
 ## 6. Decisions recorded during the audit
 

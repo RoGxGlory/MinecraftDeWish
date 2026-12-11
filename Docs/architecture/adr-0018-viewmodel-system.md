@@ -18,10 +18,10 @@ Technical Director, Technical Artist
 - `ADR-0005` (combat/ability architecture, montage notify contract)
 - `ADR-0006` (equipment presentation: static-mesh tools on sockets, skeletal arms)
 - `ADR-0007` (tools data model: DT_Tools)
-- `Source/MinecraftDeWish/Public/EquippedToolActor.h`
-- `Source/MinecraftDeWish/Public/PlayerViewModel.h`
-- `Source/MinecraftDeWish/Public/ToolAnimNotifies.h`
-- `Source/MinecraftDeWish/Public/BaublesSystem.h`
+- `Source/Lamplighter/Public/EquippedToolActor.h`
+- `Source/Lamplighter/Public/PlayerViewModel.h`
+- `Source/Lamplighter/Public/ToolAnimNotifies.h`
+- `Source/Lamplighter/Public/BaublesSystem.h`
 - `.opencode/rules/ue-cpp.md`, `.opencode/rules/ue-blueprint.md`
 
 ## Context

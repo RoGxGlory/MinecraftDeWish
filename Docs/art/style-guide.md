@@ -1,4 +1,4 @@
-# Visual Style Guide — LAMPLIGHTER (MinecraftDeWish)
+# Visual Style Guide — LAMPLIGHTER (Lamplighter)
 
 **Owner:** Technical Artist (under Art Director)
 **Date:** 2026-11-10
@@ -415,7 +415,7 @@ Source: `Docs/technical-contract.md` §8.
 - For new textures: validate in PIE against `M_Terrain_Opaque` / `M_Mob` /
   `M_Item_PBR` before expanding.
 - Every new gameplay rule needs an automation test
-  (`MinecraftDeWish.<System>.<Behavior>`).
+  (`Lamplighter.<System>.<Behavior>`).
 
 ---
 

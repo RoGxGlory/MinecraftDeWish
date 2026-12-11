@@ -1,10 +1,10 @@
-# Biome Grammar — MinecraftDeWish
+# Biome Grammar — Lamplighter
 
 | Field | Value |
 |---|---|
 | Status | Draft (2026-11-09) |
 | Reference | Totten, *An Architectural Approach to Level Design*, 2nd ed., Ch. 4, 7, 11 |
-| Related | `design/levels/LEVEL_DESIGN_FRAMEWORK.md`, `Source/MinecraftDeWish/Private/WorldGenerator.cpp` |
+| Related | `design/levels/LEVEL_DESIGN_FRAMEWORK.md`, `Source/Lamplighter/Private/WorldGenerator.cpp` |
 | Implementation | 5 biomes exist in code; transition biomes are **proposed, not implemented** |
 
 ---

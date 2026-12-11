@@ -1,4 +1,4 @@
-// Copyright MinecraftDeWish. All Rights Reserved.
+// Copyright Lamplighter. All Rights Reserved.
 
 #include "SQuickFPSControlComboButton.h"
 

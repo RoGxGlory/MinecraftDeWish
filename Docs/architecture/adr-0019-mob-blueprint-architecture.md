@@ -13,8 +13,8 @@ Technical Director, with UE Blueprint Specialist and Technical Artist
 - `Docs/architecture/adr-0009-mob-behavior-architecture.md` (behavior decisions, spawner, StateTree)
 - `Docs/architecture/adr-0010-mob-skeletons.md` (shared skeleton, animation sharing, budget)
 - `Docs/MOB_BLUEPRINT_ARCHITECTURE.md` (asset-by-asset Blueprint wiring guide)
-- `Source/MinecraftDeWish/Public/MobCharacter.h` (`AMobCharacter` C++ base)
-- `Source/MinecraftDeWish/Public/MobAIController.h` (`AMobAIController`, StateTree + perception)
+- `Source/Lamplighter/Public/MobCharacter.h` (`AMobCharacter` C++ base)
+- `Source/Lamplighter/Public/MobAIController.h` (`AMobAIController`, StateTree + perception)
 - `.opencode/rules/ue-blueprint.md`, `.opencode/rules/ue-cpp.md`, `.opencode/rules/ue-ui.md`
 
 ## Context

@@ -12,7 +12,7 @@
 
 ## 1. Overview
 
-MinecraftDeWish uses a **two-tier inventory model** that splits permanent equipment
+Lamplighter uses a **two-tier inventory model** that splits permanent equipment
 (Baubles) from consumable storage (Quick Slots + Main Inventory). The
 `UQuickSlotsInventorySystem` is the single authority for the latter: a 9-slot
 **quickbar** (always visible at the bottom of the HUD) plus a 27-slot **main
@@ -585,7 +585,7 @@ on player overlap with pickup (after cooldown):
     `GetHoveredSlotIndex` / `IsInInventoryPanel` route `IA_DropItem` to the
     hovered slot in panel mode.
 13. Insertion order is deterministic and covered by an automation test
-    (`MinecraftDeWish.Inventory.InsertionOrder`).
+    (`Lamplighter.Inventory.InsertionOrder`).
 14. Every `FItemRef` in every slot resolves at cook time; a dangling ID fails the
     build (`ue-data.md`).
 15. A legacy save (block-only `BlockID`) loads with every slot mapped to

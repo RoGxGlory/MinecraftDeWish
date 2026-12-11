@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Binding technical decisions for MinecraftDeWish. Each ADR records the context, the decision,
+Binding technical decisions for Lamplighter. Each ADR records the context, the decision,
 the alternatives that were rejected and why, and how the decision will be validated.
 
 Format: `adr-NNNN-short-slug.md`, four-digit, never renumbered. An ADR is immutable once

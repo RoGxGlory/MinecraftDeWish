@@ -11,7 +11,7 @@
 
 ## 1. Overview
 
-The Day/Night Cycle is the heartbeat of MinecraftDeWish. It drives a 20-minute real-time loop
+The Day/Night Cycle is the heartbeat of Lamplighter. It drives a 20-minute real-time loop
 (10 minutes day, 10 minutes night) that rotates the sun, modulates sky light, changes mob
 behaviour, and — through the Weather System — shifts the atmosphere. Hostile mobs burn in
 sunlight and spawn in darkness, so the cycle directly dictates when the player is safe to
@@ -400,5 +400,5 @@ and burning stay reproducible. Changing the vault's latitude, date, or `InitialT
 re-checking that the start sun is above the horizon.
 
 Evidence: PIE on `Lvl_FirstPersonTest` reads `TimeOfDay = 0.25`, the vault sun is lit
-(`Intensity = 120000`), and `MinecraftDeWish.DayNight.StartsInDaylight` passes; full suite
+(`Intensity = 120000`), and `Lamplighter.DayNight.StartsInDaylight` passes; full suite
 **52/52** (2026-12-09).

@@ -126,5 +126,5 @@ All values are editable on the C++ defaults or the `BP_Mob_EyeElemental` Bluepri
 - [ ] The laser stops on terrain, applies 3 damage every 0.3 s, and deals about 15 damage
   for a full beam.
 - [ ] Breaking line of sight cancels the charge or stops the beam.
-- [ ] `MinecraftDeWish.Mobs.ElementalDefinitions` and `MinecraftDeWish.Mobs.EyeStoneOrbit`
+- [ ] `Lamplighter.Mobs.ElementalDefinitions` and `Lamplighter.Mobs.EyeStoneOrbit`
   pass.

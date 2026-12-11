@@ -1,4 +1,4 @@
-# Art Bible — LAMPLIGHTER (MinecraftDeWish)
+# Art Bible — LAMPLIGHTER (Lamplighter)
 
 **Status:** Accepted — **P1 CLOSED (rev 2)**, mood board frozen, P2.0 ready.
 **Owner:** Creative Director

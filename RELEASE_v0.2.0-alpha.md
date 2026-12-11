@@ -1,4 +1,4 @@
-# ⛏️ MinecraftDeWish — v0.2.0-alpha Pre-Release
+# ⛏️ Lamplighter — v0.2.0-alpha Pre-Release
 
 > **📦 ARCHIVE — v0.2.0-alpha release notes.**
 > Frozen as a historical record of what shipped in v0.2. The keyboard scheme and the
@@ -10,7 +10,7 @@
 
 ---
 
-## 🌟 Welcome to the Second Pre-Release of MinecraftDeWish!
+## 🌟 Welcome to the Second Pre-Release of Lamplighter!
 
 **v0.1** proved the engine could stream, mesh, and simulate a voxel world at speed. **v0.2** is about making that world feel like *terrain* instead of a grid.
 
@@ -91,12 +91,12 @@ Everything below is implemented and playable in this build.
 ### Quick Start
 1. Clone the repository:
    ```bash
-   git clone https://github.com/YourUsername/MinecraftDeWish.git
-   cd MinecraftDeWish
+   git clone https://github.com/YourUsername/Lamplighter.git
+   cd Lamplighter
    ```
 2. Generate Visual Studio project files:
-   - Right-click `MinecraftDeWish.uproject` $\to$ **Generate Visual Studio project files**
-3. Open `MinecraftDeWish.sln` and compile (`Development Editor | Win64`).
+   - Right-click `Lamplighter.uproject` $\to$ **Generate Visual Studio project files**
+3. Open `Lamplighter.sln` and compile (`Development Editor | Win64`).
 4. Press **F5** or open the project in Unreal Editor 5.8 and hit **Play (PIE)**!
 
 ---
@@ -115,4 +115,4 @@ Everything below is implemented and playable in this build.
 ## Use of AI
 AI has only been used to generate documentation, commenting code as well as making the implementation plans. However, all implementation was made by hand.
 
-*Enjoy playing and exploring MinecraftDeWish! Feel free to open issues, submit feedback, or contribute pull requests.*
+*Enjoy playing and exploring Lamplighter! Feel free to open issues, submit feedback, or contribute pull requests.*

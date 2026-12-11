@@ -12,7 +12,7 @@
 
 ## 1. Overview
 
-MinecraftDeWish provides two crafting stations plus hand crafting, following the familiar
+Lamplighter provides two crafting stations plus hand crafting, following the familiar
 Minecraft loop:
 
 - **Hand crafting (2×2 grid)** — available in the player inventory at all times. Produces

@@ -79,7 +79,7 @@ Trace scopes already added in `WorldGenerator.cpp`:
 `_UpdateNeighborChunkMeshes`, `_UpdateChunkStreaming`.
 
 The scripted part of the protocol is automated by `UVoxelBenchSubsystem`
-(`Source/MinecraftDeWish/{Public,Private}/VoxelBenchSubsystem.*`). Run it with
+(`Source/Lamplighter/{Public,Private}/VoxelBenchSubsystem.*`). Run it with
 `-VoxelBench` on the command line or `mdw.Bench.Start <label>` in the console; it writes
 `Saved/Profiling/VoxelBench-<label>-<timestamp>.csv` with per-frame frame time, queue depths
 and the four stage timings from `FVoxelFrameStats`, then logs the p50/p95/p99/max summary.

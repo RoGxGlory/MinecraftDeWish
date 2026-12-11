@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Project Engine Version** | Unreal Engine 5.8 (`EngineAssociation` in `MinecraftDeWish.uproject`) |
+| **Project Engine Version** | Unreal Engine 5.8 (`EngineAssociation` in `Lamplighter.uproject`) |
 | **Project Pinned** | 2026-11-09 |
 | **Bundled Reference Snapshot** | Unreal Engine 5.7 (2026-02-13) |
 | **LLM Knowledge Cutoff** | May 2025 |

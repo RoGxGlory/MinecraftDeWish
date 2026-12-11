@@ -5,7 +5,7 @@
 | Status | **Approved direction** (2026-11-10) — implementation not started |
 | Owner | ux-designer / ui-programmer, arbitrated by creative-director |
 | Product name | **LAMPLIGHTER** (decided 2026-11-10) |
-| Code name | The module, `.uproject`, repo and build targets stay `MinecraftDeWish` until a dedicated rename task |
+| Code name | The module, `.uproject`, repo and build targets stay `Lamplighter` until a dedicated rename task |
 | Mockup | `Saved/UIMockups/lamplighter-ui.html` (throwaway, gitignored) |
 | Related | `design/gdd/game-concept.md`, `design/gdd/items.md`, `design/gdd/light-and-power.md`, `Docs/SYSTEMS_REFERENCE.md`, `.opencode/rules/ue-ui.md` |
 
@@ -226,7 +226,7 @@ the title screen. A line of UI text never exceeds 90 characters at 1.00.
 
 **Systems**
 - `UWorldDescriptorSubsystem` (new, GameInstanceSubsystem) — carries `{Name, Seed, Dread}` across level travel.
-- `UGameSettingsSubsystem` (new, GameInstanceSubsystem) — **single writer** of `[MinecraftDeWish.GameSettings]`.
+- `UGameSettingsSubsystem` (new, GameInstanceSubsystem) — **single writer** of `[Lamplighter.GameSettings]`.
 - `UUIRouterSubsystem` (new, WorldSubsystem) — owns the CommonUI stacks and back-stack invariants.
 - `AWorldGenerator` — becomes a **consumer** of settings; it currently writes `GGameUserSettingsIni` directly, which conflicts with `UGameUserSettings::SaveSettings`.
 - `UQuickSlotsInventorySystem`, `AC_Inventory`, `AC_DestroySystem` — existing, unchanged.
@@ -276,7 +276,7 @@ the title screen. A line of UI text never exceeds 90 characters at 1.00.
 3. "Continue" is absent when no save exists, and restores the exact world (name, seed, player
    position, inventory) when one does.
 4. Every setting in §7 applies **live** (no restart) and survives a full restart.
-5. Only one code path writes `[MinecraftDeWish.GameSettings]`; an automation test asserts that
+5. Only one code path writes `[Lamplighter.GameSettings]`; an automation test asserts that
    `AWorldGenerator` never flushes the ini.
 6. Esc pauses the world; Tab opens the inventory without pausing; the assist toggle inverts that
    for the inventory and is honoured after restart.
@@ -357,5 +357,5 @@ Lights, power transitions and the danger vignette may flicker. **Text never does
   review — enamel retained unless revised.
 - "Continue" carries the world state inline (`— Maison de verre · 23:41`). To revisit after the
   first real save exists.
-- Project rename (`MinecraftDeWish` → `Lamplighter`) is a module-wide change (`.uproject`,
+- Project rename (`Lamplighter` → `Lamplighter`) is a module-wide change (`.uproject`,
   `Source/`, `Config/`, build targets, save paths). Needs its own ADR and a dedicated session.

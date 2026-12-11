@@ -11,7 +11,7 @@
 
 ## 1. Overview
 
-MinecraftDeWish has **no item registry yet**: every pickup in the world is a `uint8`
+Lamplighter has **no item registry yet**: every pickup in the world is a `uint8`
 block ID. A Zombie drops Dirt, a Spider drops Leaves, and the Spider Eye has no block at
 all. This document defines the **items & loot layer** that replaces those block-proxies
 with real, stable item identities, without rewriting the block pipeline.

@@ -12,7 +12,7 @@
 
 ## 1. Overview
 
-MinecraftDeWish currently **cannot save**. `AWorldGenerator::BeginPlay` computes
+Lamplighter currently **cannot save**. `AWorldGenerator::BeginPlay` computes
 `Saved/SaveGames/World_<Seed>` and then deletes that directory recursively
 (`WorldGenerator.cpp:92-96`), deliberately, to purge chunks generated with older terrain
 parameters. What survives a session is therefore nothing. On top of that, the chunk

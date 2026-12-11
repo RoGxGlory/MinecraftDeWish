@@ -1,7 +1,7 @@
 # Character Production Pipeline — Zombies, Skeletons, Creatures
 
 Status: living document. Written 2026-11-13 during the horror-mob rebuild.
-Audience: any agent (human or model) producing characters for MinecraftDeWish.
+Audience: any agent (human or model) producing characters for Lamplighter.
 
 **Read this before touching `SM_Mob_*` / `SK_Mob_*` assets.** It encodes what we
 verified in this project, not generic advice. Sources are cited inline; a claim

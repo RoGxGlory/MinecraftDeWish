@@ -1,4 +1,4 @@
-# Technical Contract — MinecraftDeWish
+# Technical Contract — Lamplighter
 
 **Status:** Frozen
 **Date:** 2026-11-10
@@ -118,7 +118,7 @@ Every exposed parameter of a master material must be listed in `Docs/art/materia
 | Variables | PascalCase; booleans start with `b` | `bIsMining`, `CurrentHealth`, `BlockScale` |
 | Functions | PascalCase, verb-first | `StartMining`, `GetBlockAt`, `BreakBlockAtVoxel` |
 | Constants | `static constexpr` in PascalCase, or `UPPER_SNAKE_CASE` for macros | `DEFAULT_BLOCK_SCALE`, `CHUNK_SIZE_X` |
-| Log categories | `DEFINE_LOG_CATEGORY_STATIC(LogMinecraftDeWish, Log, All)` | — |
+| Log categories | `DEFINE_LOG_CATEGORY_STATIC(LogLamplighter, Log, All)` | — |
 
 ### 3.3 Assets (Blueprints, meshes, materials, textures)
 
@@ -343,8 +343,8 @@ The terrain material samples `Texture2DArray` resources. The contract is defined
 6. **No string comparisons in hot paths.** Use `FName`.
 7. **No direct attribute mutation outside GAS** for player/enemy stats (both are GAS-based since ADR-0023).
 8. **No new plugins or third-party libraries without an ADR** approved by the Technical Director.
-9. **No new `UE_LOG(LogTemp, ...)` in production code.** Use `DEFINE_LOG_CATEGORY_STATIC(LogMinecraftDeWish, Log, All)`. Existing `LogTemp` call sites are tracked as debt in `production/BACKLOG.md` (`TECH-01`); migrate touched files when working in them.
-10. **Every new gameplay rule needs an automation test.** Test naming: `MinecraftDeWish.<System>.<Behavior>`.
+9. **No new `UE_LOG(LogTemp, ...)` in production code.** Use `DEFINE_LOG_CATEGORY_STATIC(LogLamplighter, Log, All)`. Existing `LogTemp` call sites are tracked as debt in `production/BACKLOG.md` (`TECH-01`); migrate touched files when working in them.
+10. **Every new gameplay rule needs an automation test.** Test naming: `Lamplighter.<System>.<Behavior>`.
 11. **Changes to public headers need a rebuild of the editor target and a smoke test in PIE.**
 
 ### 9.2 Material and rendering rules

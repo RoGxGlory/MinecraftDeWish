@@ -1,6 +1,6 @@
 name: UE 5.8 Build & Automation Tests
 
-# Continuous integration for MinecraftDeWish (Unreal Engine 5.8, Windows).
+# Continuous integration for Lamplighter (Unreal Engine 5.8, Windows).
 # Runs on every push / pull request against the integration and release branches.
 # Requires a self-hosted Windows runner with UE 5.8 installed (see Docs/devops/ci-setup.md).
 
@@ -21,8 +21,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PROJECT_NAME: MinecraftDeWish
-  UPROJECT: MinecraftDeWish.uproject
+  PROJECT_NAME: Lamplighter
+  UPROJECT: Lamplighter.uproject
   # Default install location; override via workflow_dispatch input or runner env.
   UE_ROOT: ${{ github.event.inputs.ue_root || '' }}
 

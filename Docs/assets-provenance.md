@@ -1,4 +1,4 @@
-# Asset Provenance Registry — MinecraftDeWish (LAMPLIGHTER)
+# Asset Provenance Registry — Lamplighter (LAMPLIGHTER)
 
 **Owner:** Technical Artist
 **Date:** 2026-11-10

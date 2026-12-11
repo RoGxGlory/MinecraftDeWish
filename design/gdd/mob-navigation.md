@@ -128,5 +128,5 @@ step-up 1, target reach 1.
 5. A small visited budget still returns a bounded partial path.
 6. Chase repaths when the target moves more than two blocks.
 7. A stuck mob clears its path and retries.
-8. `MinecraftDeWish.Navigation.*` covers corridor, detour, step-up, drop limit, corners, and
+8. `Lamplighter.Navigation.*` covers corridor, detour, step-up, drop limit, corners, and
    visited budget.

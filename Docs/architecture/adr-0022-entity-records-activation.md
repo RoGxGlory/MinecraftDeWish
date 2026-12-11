@@ -11,7 +11,7 @@ Accepted
 - `Docs/architecture/minecraft-gap-register.md` §4
 - `Docs/architecture/adr-0020-deterministic-multicore-simulation.md`
 - `Docs/architecture/adr-0021-weeping-angel-component.md`
-- `Source/MinecraftDeWish/Public/World/EntityRecordSubsystem.h`
+- `Source/Lamplighter/Public/World/EntityRecordSubsystem.h`
 
 ## Context
 
@@ -82,9 +82,9 @@ The chunk-domain package now exposes `EntityTicking`, so the world can distingui
 
 ## Validation
 
-- `MinecraftDeWish.Entities.RecordIdentity` verifies id assignment, record updates, removal,
+- `Lamplighter.Entities.RecordIdentity` verifies id assignment, record updates, removal,
   active mapping, and pre-assigned id preservation.
-- `MinecraftDeWish.Entities.RecordPersistence` round-trips a record through the versioned
+- `Lamplighter.Entities.RecordPersistence` round-trips a record through the versioned
   `Entities.dat` file and verifies the next id.
 - Full automation suite passes after the change (**41/41 at the time**; **51/51** after ADR-0025 and the later combat/spawn work).
 - Save/load path is versioned and bounded; a world-level save/reload test remains to be added.

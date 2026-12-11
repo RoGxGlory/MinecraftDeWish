@@ -32,7 +32,7 @@
 | R23 | Mining and melee fight over `IA_Break` | High | High | **Mitigated:** controller-priority Started+Ongoing consumption; PIE `BreakTimer` empty while hitting a mob. | Gameplay Programmer | Mitigated |
 | R24 | Blueprint CDO stat drift | Medium | Medium | Runtime definitions win; clean CDOs in Sprint 01. | Technical Artist | Open |
 | R25 | Angel ecology/runtime unverified | High | High | PIE validation + first nest in M1; do not scale Angel content before the gate. | Creative Director | Open |
-| R26 | `UE_LOG(LogTemp, ...)` in production code | Low | Low | Migrate touched files to `LogMinecraftDeWish`; track in backlog TECH-01. | Lead Programmer | Open |
+| R26 | `UE_LOG(LogTemp, ...)` in production code | Low | Low | Migrate touched files to `LogLamplighter`; track in backlog TECH-01. | Lead Programmer | Open |
 | R27 | Async voxel rewrite slips or destabilizes the world | High | Critical | Small packages behind CVars, benchmarks, revision/cancellation tests, no default switch before the gate. | Technical Director | Open |
 
 ## Risk categories

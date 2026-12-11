@@ -1,4 +1,4 @@
-# Hostile Mob Registry — MinecraftDeWish
+# Hostile Mob Registry — Lamplighter
 
 This document defines hostile creature statistics, artificial intelligence state machines, special traits, loot tables, and visual asset conventions. The Rock and Eye Elementals use PBR static meshes from `/Game/Characters/Mobs/Elementals`; the remaining mobs use the Patrix PBR entity textures.
 
@@ -52,7 +52,7 @@ index. Angels and POI-specific populations are not part of this table.
 Heavy boulder construct, replacement for the Zombie. Slow but armored; it closes distance
 and delivers crushing contact hits.
 
-- **C++ class**: `ARockElementalCharacter` (`Source/MinecraftDeWish/Public/RockElementalCharacter.h`)
+- **C++ class**: `ARockElementalCharacter` (`Source/Lamplighter/Public/RockElementalCharacter.h`)
 - **Visual**: `/Game/Characters/Mobs/Elementals/SM_RockElemental` — 30k tris, 4 LODs,
   box collision on the asset; runtime collision is the character capsule.
 - **Health**: 40.0 HP (20 hearts)
@@ -80,7 +80,7 @@ and delivers crushing contact hits.
 Floating eyeball surrounded by eight independently orbiting stone clusters. Replacement for
 the Skeleton: a long-range artillery caster instead of an arrow shooter.
 
-- **C++ class**: `AEyeElementalCharacter` (`Source/MinecraftDeWish/Public/EyeElementalCharacter.h`)
+- **C++ class**: `AEyeElementalCharacter` (`Source/Lamplighter/Public/EyeElementalCharacter.h`)
 - **Visuals**: `/Game/Characters/Mobs/Elementals/SM_EyeElemental` (body + eye, 30k tris,
   4 LODs) plus eight `SM_EyeElemental_Stone_A..H` clusters (2 LODs each).
 - **Health**: 30.0 HP (15 hearts)

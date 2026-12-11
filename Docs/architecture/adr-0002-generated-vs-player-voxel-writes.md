@@ -108,9 +108,9 @@ void SetBlockWithMetaGenerated(int32 X, int32 Y, int32 Z, uint8 BlockID, uint8 M
    turns the file into a real delta and makes old full copies migratable.
 
 ## Validation Criteria
-- `MinecraftDeWish.Voxel.GeneratedChunkIsNotDirty`: after `GenerateChunkData`, `bIsModified`
+- `Lamplighter.Voxel.GeneratedChunkIsNotDirty`: after `GenerateChunkData`, `bIsModified`
   is false for a chunk that has no save file.
-- `MinecraftDeWish.Voxel.PlayerEditIsDirty`: after `SetBlock`, `bIsModified` is true.
+- `Lamplighter.Voxel.PlayerEditIsDirty`: after `SetBlock`, `bIsModified` is true.
 - Manual: launch twice, break a block, relaunch — the block stays broken.
 
 ## Related Decisions

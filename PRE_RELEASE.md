@@ -1,4 +1,4 @@
-# ⛏️ MinecraftDeWish — v0.1.0-alpha Pre-Release
+# ⛏️ Lamplighter — v0.1.0-alpha Pre-Release
 
 > **📦 ARCHIVE — v0.1.0-alpha release notes.**
 > Frozen as a historical record. Controls, feature status and the described scope are
@@ -10,9 +10,9 @@
 
 ---
 
-## 🌟 Welcome to the First Pre-Release of MinecraftDeWish!
+## 🌟 Welcome to the First Pre-Release of Lamplighter!
 
-**MinecraftDeWish** combines the beloved sandbox survival loop of Minecraft with the rendering horsepower and physics simulation of **Unreal Engine 5**. 
+**Lamplighter** combines the beloved sandbox survival loop of Minecraft with the rendering horsepower and physics simulation of **Unreal Engine 5**. 
 
 This pre-release marks the completion of the core engine architecture: infinite multithreaded voxel streaming, dynamic hostile mob AI, interactive crafting and smelting, dedicated tool equipment mechanics, and a complete **32×32 Patrix PBR material pipeline** featuring normal maps, specular reflections, and procedural tiling breakup.
 
@@ -108,12 +108,12 @@ This pre-release marks the completion of the core engine architecture: infinite 
 ### Quick Start
 1. Clone the repository:
    ```bash
-   git clone https://github.com/YourUsername/MinecraftDeWish.git
-   cd MinecraftDeWish
+   git clone https://github.com/YourUsername/Lamplighter.git
+   cd Lamplighter
    ```
 2. Generate Visual Studio project files:
-   - Right-click `MinecraftDeWish.uproject` $\to$ **Generate Visual Studio project files**
-3. Open `MinecraftDeWish.sln` and compile (`Development Editor | Win64`).
+   - Right-click `Lamplighter.uproject` $\to$ **Generate Visual Studio project files**
+3. Open `Lamplighter.sln` and compile (`Development Editor | Win64`).
 4. Press **F5** or open the project in Unreal Editor 5.8 and hit **Play (PIE)**!
 
 ---
@@ -128,4 +128,4 @@ This pre-release marks the completion of the core engine architecture: infinite 
 
 ---
 
-*Enjoy playing and exploring MinecraftDeWish! Feel free to open issues, submit feedback, or contribute pull requests.*
+*Enjoy playing and exploring Lamplighter! Feel free to open issues, submit feedback, or contribute pull requests.*

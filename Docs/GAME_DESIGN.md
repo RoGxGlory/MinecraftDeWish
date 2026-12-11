@@ -1,4 +1,4 @@
-# Game Design Document — MinecraftDeWish
+# Game Design Document — Lamplighter
 
 > **⚠ OBSOLETE — DO NOT USE AS DESIGN REFERENCE (audit 2026-11-09).**
 > This document describes the v0.1 **sandbox-only** build. It predates biomes, the
@@ -17,7 +17,7 @@
 
 ## 1. Core Philosophy & Player Loop
 
-**MinecraftDeWish** recreates the classic Minecraft sandbox survival experience with an enhanced equipment model (Baubles system), full PBR graphics (Patrix texture pack), and modular Unreal Engine 5 C++ architecture.
+**Lamplighter** recreates the classic Minecraft sandbox survival experience with an enhanced equipment model (Baubles system), full PBR graphics (Patrix texture pack), and modular Unreal Engine 5 C++ architecture.
 
 ```
        ┌───────────────────────────────┐

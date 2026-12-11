@@ -1,4 +1,4 @@
-# Weather Asset Creation Guide — MinecraftDeWish
+# Weather Asset Creation Guide — Lamplighter
 
 **Owner:** Technical Artist / Technical Director
 **Engine:** Unreal Engine 5.8

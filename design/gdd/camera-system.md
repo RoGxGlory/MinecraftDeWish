@@ -5,7 +5,7 @@
 | Status | Draft (2026-11-11) |
 | System owner | systems-designer / gameplay-programmer / ue-umg-specialist |
 | Related | `design/gdd/game-concept.md`, `design/gdd/weeping-angels.md`, `design/gdd/weather-system.md`, `design/gdd/audio-system.md`, `design/gdd/player-vitals.md`, `design/ui/ui-direction.md`, `design/art/art-direction.md`, `Docs/SYSTEMS_REFERENCE.md` |
-| Source of truth for code | `UCameraComponent` on the player pawn (`BP_HorrorCharacter`), `APlayerViewModel` (`Source/MinecraftDeWish/Public/PlayerViewModel.h`), `UGameSettingsSubsystem` (FOV / CameraShake / MotionBlur), `UDayNightCycleSystem` (weather state, sky exposure) |
+| Source of truth for code | `UCameraComponent` on the player pawn (`BP_HorrorCharacter`), `APlayerViewModel` (`Source/Lamplighter/Public/PlayerViewModel.h`), `UGameSettingsSubsystem` (FOV / CameraShake / MotionBlur), `UDayNightCycleSystem` (weather state, sky exposure) |
 | Bidirectional note | `weeping-angels.md` §3.2 fixes the player observation cone at 110° (half-angle 55°) regardless of the camera FOV; `ui-direction.md` §3.3 fixes the menu camera drift; `weather-system.md` §3.4 drives rain-on-lens and fog |
 
 ---

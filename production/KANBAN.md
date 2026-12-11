@@ -34,7 +34,7 @@
 
 ### Definition of Done
 
-- Code builds (`MinecraftDeWishEditor`).
+- Code builds (`LamplighterEditor`).
 - Full automation suite green (currently **52/52**).
 - New rule has a test; visual/gameplay change has PIE or screenshot evidence.
 - Docs updated (`Docs/`, `design/gdd/`, or `production/`).
@@ -171,7 +171,7 @@ M1 gate: **2027-05-21**. All cards below are in addition to the S01 board.
 | S01 | AI-01 | Angel PIE validation (stalk, latch, contact, breach, dormancy) | M | 3.5 | — | Log + screenshots for all five behaviors; deterministic rule test added. |
 | S01 | CONTENT-01 | Clean `BP_Mob_*` CDO `MobDefinition` | S | 0.5 | — | CDOs match runtime defaults; SpawnConditions + SoftDespawn pass. |
 | S01 | POI-01 | First POI + Angel nest authoring brief | S | 0.5 | AI-01 | Brief covers blockout, evidence/loot props, nest placement, save state, acceptance shots. |
-| S01 | QA-03 | CI: build + automation suite | M | 3.5 | — | CI builds the editor target, runs `Automation RunTests MinecraftDeWish`, fails the merge on red. |
+| S01 | QA-03 | CI: build + automation suite | M | 3.5 | — | CI builds the editor target, runs `Automation RunTests Lamplighter`, fails the merge on red. |
 | S02 | ENT-03 | Section/chunk spatial index for records | L | 7.5 | ENT-01 (Done) | Records query by chunk/section; activation uses the index; save/load and soft despawn pass. |
 | S03 | POI-02 | Section-local POI index | L | 7.5 | POI-01 | POI query by section; first POI registered; deterministic placement test. |
 | S04 | SPWN-02 | POI/nest spawn tickets and activation | L | 7.5 | POI-02, ENT-03 | Nest activity is driven by its POI ticket; per-pass activation budget respected. |
@@ -246,7 +246,7 @@ Dates are sprint buckets, not calendar promises.
 | M3-S24 | COLONY-01a | NPC records + schedules | L | 7.5 | POI-03b | NPC records, daily schedules, save/load. |
 | M3-S25 | COLONY-01b | Jobs + recruitment | L | 7.5 | COLONY-01a | Jobs, recruitment, persistence, no duplicate labour. |
 | M3-S26 | QA-04 | Automated PIE scenario runner | L | 7.5 | — | Scripted explore/encounter/save scenario runs unattended. |
-| M3-S27 | TECH-01 | Replace `LogTemp` in touched production files | M | 3.5 | — | Touched files use `LogMinecraftDeWish`; no new `LogTemp`. |
+| M3-S27 | TECH-01 | Replace `LogTemp` in touched production files | M | 3.5 | — | Touched files use `LogLamplighter`; no new `LogTemp`. |
 | M3-S27 | QA-05 | Performance regression gate in CI | M | 3.5 | QA-03, PERF-01a | CI fails on the agreed p95/p99 regression. |
 | M3-S28 | PERF-01b | Before/after async benchmark | M | 3.5 | VOX-04c | Fixed-route comparison recorded; no regression. |
 | M3-S28 | PERF-02 | Mob LODs + dithered fade | M | 3.5 | — | 3 LODs on `SK_Mob_Base`; visible transition verified. |

@@ -179,9 +179,9 @@ Durability-1 Grass block:
   re-targets it; the broken voxel's overlay is gone.
 - On release: `BreakTime = 0.0` and 0 overlays.
 - `ClearCrackMining()` from Python: overlay count returns to 0.
-- Automation: `MinecraftDeWish.Mining.CrackStageFromProgress` (plus
-  `MinecraftDeWish.Mining.AcceptsNegativeHorizontalCoordinates` and
-  `MinecraftDeWish.Mining.RejectsBelowWorldAndAir`) pass in a headless run.
+- Automation: `Lamplighter.Mining.CrackStageFromProgress` (plus
+  `Lamplighter.Mining.AcceptsNegativeHorizontalCoordinates` and
+  `Lamplighter.Mining.RejectsBelowWorldAndAir`) pass in a headless run.
 
 ## Related Decisions
 - `Docs/architecture/adr-0001-lumen-mandatory.md`

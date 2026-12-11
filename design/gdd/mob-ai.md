@@ -142,4 +142,4 @@ WanderEnds = TimeInGoal >= 4.0 s
 6. Sensor refresh is staggered per mob.
 7. Ranged mob flee outranks attack when the player is too close.
 8. Creeper explode outranks attack and is non-interruptible.
-9. `MinecraftDeWish.AI.*` covers priority, interrupts, ties, memory expiry, and target memory.
+9. `Lamplighter.AI.*` covers priority, interrupts, ties, memory expiry, and target memory.

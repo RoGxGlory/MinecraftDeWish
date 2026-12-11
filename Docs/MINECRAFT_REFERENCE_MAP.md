@@ -7,7 +7,7 @@ Migration plan: `Docs/architecture/minecraft-reference-porting-plan.md`
 
 ## Purpose
 
-Minecraft 26.3 is the production-proven behavioral reference for systems in MinecraftDeWish
+Minecraft 26.3 is the production-proven behavioral reference for systems in Lamplighter
 that have a Minecraft equivalent. The goal is not feature parity or a Java-to-C++ translation.
 The goal is to retain proven algorithms, invariants, scheduling rules, and edge-case handling,
 then express them independently as data-oriented Unreal Engine 5.8 C++.
@@ -24,7 +24,7 @@ For every mapped system:
 1. Inspect the listed source and its direct dependencies before drafting implementation.
 2. Extract observable rules, invariants, failure handling, and deterministic ordering.
 3. Add tests that characterize those rules independently of the Java implementation.
-4. Document intentional differences required by the MinecraftDeWish GDD.
+4. Document intentional differences required by the Lamplighter GDD.
 5. Use compact value types and stable IDs in hot paths; never allocate one `UObject` per voxel,
    item stack operation, scheduled tick, sensor result, or path node.
 6. Workers operate on immutable snapshots or private outputs and never touch `UObject`s.
@@ -38,7 +38,7 @@ using Unreal conventions and the project's architecture.
 
 Minecraft runs world mutation through an authoritative server thread but already distributes
 chunk generation, lighting, loading, parsing, encoding, and I/O across specialized executors.
-MinecraftDeWish currently has many independent Unreal ticks and timers and only one explicit
+Lamplighter currently has many independent Unreal ticks and timers and only one explicit
 background task, which captures `AChunkActor*` unsafely. The target is therefore not arbitrary
 parallel Actor ticking. It is deterministic authority plus parallel pure computation:
 

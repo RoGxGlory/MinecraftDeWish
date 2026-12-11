@@ -1,7 +1,7 @@
-# CI / Build Setup — MinecraftDeWish
+# CI / Build Setup — Lamplighter
 
 This document describes the continuous integration, build pipeline and Git LFS
-configuration for MinecraftDeWish (Unreal Engine 5.8, Windows).
+configuration for Lamplighter (Unreal Engine 5.8, Windows).
 
 ## Overview
 
@@ -11,7 +11,7 @@ configuration for MinecraftDeWish (Unreal Engine 5.8, Windows).
 | Large binaries | Git LFS (see `.gitattributes`) |
 | Build CI | `.github/workflows/build-ue.yml` — self-hosted Windows runner with UE 5.8 |
 | Asset CI | `.github/workflows/asset-validation.yml` — Ubuntu runner, Python/Pillow |
-| Automation tests | Unreal Automation Test Framework, filter `MinecraftDeWish.*` |
+| Automation tests | Unreal Automation Test Framework, filter `Lamplighter.*` |
 
 ## Git LFS
 
@@ -84,7 +84,7 @@ Set on the runner (machine or service env):
 
 ```powershell
 # From the runner directory
-.\config.cmd --url https://github.com/RoGxGlory/MinecraftDeWish `
+.\config.cmd --url https://github.com/RoGxGlory/Lamplighter `
   --token <RUNNER_TOKEN> --labels "self-hosted,windows,ue-5.8" --name mcwish-ue58-win
 .\run.cmd   # or install as a service
 ```
@@ -93,11 +93,11 @@ Set on the runner (machine or service env):
 
 ### Jobs
 
-1. **build-editor** — compiles `MinecraftDeWishEditor` (Win64, Development).
+1. **build-editor** — compiles `LamplighterEditor` (Win64, Development).
    - Restores the Derived Data Cache (DDC) from cache.
    - Uploads `Saved/Logs/*.log` on failure.
 2. **automation-tests** — depends on `build-editor`; runs the automation suite
-   filtered to `MinecraftDeWish.*` via `RunUAT RunAutomationTests`.
+   filtered to `Lamplighter.*` via `RunUAT RunAutomationTests`.
    - Uploads `TestResults/` (30-day retention).
 
 ### Triggers
@@ -115,23 +115,23 @@ One in-flight run per ref; newer pushes cancel older runs.
 ```powershell
 # Build editor target
 & "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" `
-  MinecraftDeWishEditor Win64 Development `
-  "-Project=$PWD\MinecraftDeWish.uproject" -WaitMutex -FromMsBuild
+  LamplighterEditor Win64 Development `
+  "-Project=$PWD\Lamplighter.uproject" -WaitMutex -FromMsBuild
 
 # Run automation tests
 & "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\RunUAT.bat" RunAutomationTests `
-  "-project=$PWD\MinecraftDeWish.uproject" -platform=Win64 -configuration=Development `
-  -test=MinecraftDeWish -nullrhi -unattended -nopause `
+  "-project=$PWD\Lamplighter.uproject" -platform=Win64 -configuration=Development `
+  -test=Lamplighter -nullrhi -unattended -nopause `
   "-ReportOutputPath=$PWD\TestResults"
 ```
 
 ### Test filter
 
 The 8 (and growing) automation tests live under
-`Source/MinecraftDeWish/Private/Tests/` and are registered with names like
-`MinecraftDeWish.Mining.*`, `MinecraftDeWish.Voxel.*`,
-`MinecraftDeWish.WorldGenerator.*`. The `-test=MinecraftDeWish` filter runs all
-of them. To run a single suite locally, pass `-test=MinecraftDeWish.Mining`.
+`Source/Lamplighter/Private/Tests/` and are registered with names like
+`Lamplighter.Mining.*`, `Lamplighter.Voxel.*`,
+`Lamplighter.WorldGenerator.*`. The `-test=Lamplighter` filter runs all
+of them. To run a single suite locally, pass `-test=Lamplighter.Mining`.
 
 ## Asset validation workflow (`.github/workflows/asset-validation.yml`)
 

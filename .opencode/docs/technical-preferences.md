@@ -1,16 +1,16 @@
 # Technical Preferences
 
 <!-- Project-specific standards. All studio agents reference this file. -->
-<!-- Engine pinned from MinecraftDeWish.uproject on 2026-11-09. -->
+<!-- Engine pinned from Lamplighter.uproject on 2026-11-09. -->
 
 ## Engine & Language
 
-- **Engine:** Unreal Engine 5.8 (`EngineAssociation: "5.8"` in `MinecraftDeWish.uproject`)
+- **Engine:** Unreal Engine 5.8 (`EngineAssociation: "5.8"` in `Lamplighter.uproject`)
 - **Language:** C++ (primary) and Blueprint (content, prototyping, designer-facing tuning)
 - **Rendering:** Lumen / Nanite per project settings — verify `Config/DefaultEngine.ini` before changing
 - **Physics:** Chaos
-- **Runtime module:** `MinecraftDeWish` (`Source/MinecraftDeWish`)
-- **Build:** Unreal Build Tool + Visual Studio solution (`MinecraftDeWish.sln`)
+- **Runtime module:** `Lamplighter` (`Source/Lamplighter`)
+- **Build:** Unreal Build Tool + Visual Studio solution (`Lamplighter.sln`)
 - **GAS:** `GameplayAbilities` enabled; player and enemies share `UCharacterAttributeSet` and
   instant damage/healing effects (ADR-0023)
 
@@ -32,7 +32,7 @@ Always use these paths; never guess or re-scan unless they fail.
 
 ### How to (re)locate the engine if these paths ever fail
 
-1. Read `MinecraftDeWish.uproject` and note `EngineAssociation` (e.g. `"5.8"`).
+1. Read `Lamplighter.uproject` and note `EngineAssociation` (e.g. `"5.8"`).
 2. Enumerate all filesystem drives and search for `UnrealEditor.exe`:
    ```powershell
    $drives = (Get-PSDrive -PSProvider FileSystem).Root
@@ -59,7 +59,7 @@ Always use these paths; never guess or re-scan unless they fail.
 - **Constants:** `static constexpr` in PascalCase, or `UPPER_SNAKE_CASE` for macros
 - **Blueprints:** `BP_<Name>`, `WBP_<Name>`, `DA_<Name>`, `DT_<Name>`, `M_<Name>`, `MI_<Name>`, `T_<Name>`, `S_<Name>`
 - **Assets:** no spaces, no version suffixes, no `_New` / `_Final`
-- **Log categories:** `DEFINE_LOG_CATEGORY_STATIC(LogMinecraftDeWish, Log, All)`
+- **Log categories:** `DEFINE_LOG_CATEGORY_STATIC(LogLamplighter, Log, All)`
 
 ## Performance Budgets
 
@@ -90,7 +90,7 @@ Always use these paths; never guess or re-scan unless they fail.
 ## Allowed Libraries / Addons
 
 - Unreal Engine built-in modules
-- Plugins already enabled in `MinecraftDeWish.uproject`: `ModelingToolsEditorMode`,
+- Plugins already enabled in `Lamplighter.uproject`: `ModelingToolsEditorMode`,
   `GameplayAbilities`, `GameplayStateTree`, `StateTree`, `CommonUI`, `CelestialVault`,
   `DaySequence`, `EngineWire` (editor automation)
 - New dependencies require an ADR in `Docs/architecture/` and explicit approval

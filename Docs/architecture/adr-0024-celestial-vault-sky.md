@@ -7,7 +7,7 @@ Accepted
 2026-12-07
 
 ## Validation
-2026-12-09: `CelestialVault` and `DaySequence` are enabled in `MinecraftDeWish.uproject`;
+2026-12-09: `CelestialVault` and `DaySequence` are enabled in `Lamplighter.uproject`;
 `UDayNightCycleSystem` resolves the vault actor, pushes the authoritative time, hides the legacy
 environment actors, and re-applies weather fog after the day sequence. PIE logs on
 `Lvl_FirstPersonTest` report that the Celestial Vault owns the sky and the legacy sky sphere is
@@ -109,7 +109,7 @@ Use Epic's **Celestial Vault** (`Engine/Plugins/Runtime/CelestialVault`, with it
 
 ## References
 
-- `Source/MinecraftDeWish/Private/DayNightCycleSystem.cpp`
+- `Source/Lamplighter/Private/DayNightCycleSystem.cpp`
 - `Engine/Plugins/Runtime/CelestialVault/Source/CelestialVault/Public/CelestialVaultDaySequenceActor.h`
 - `Engine/Plugins/Experimental/DaySequence/Source/DaySequence/Public/DaySequenceActor.h`
 - Epic documentation: Sky Atmosphere Component, Sky Lights, HDRI Backdrop, Day Sequence

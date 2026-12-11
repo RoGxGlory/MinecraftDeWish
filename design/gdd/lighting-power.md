@@ -11,7 +11,7 @@
 
 ## 1. Overview
 
-Lighting in MinecraftDeWish is **both a gameplay system and a rendering system**.
+Lighting in Lamplighter is **both a gameplay system and a rendering system**.
 Gameplay-wise, every voxel has a light level in `[0, 15]` that gates mob
 spawning (spawn only where `LightLevel < 7`) and Angel movement (`IsDark`
 requires `LightLevel < AngelLightThreshold = 7`). Rendering-wise, light comes

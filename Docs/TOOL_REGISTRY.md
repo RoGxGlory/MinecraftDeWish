@@ -1,4 +1,4 @@
-# Tool & Baubles Equipment Registry — MinecraftDeWish
+# Tool & Baubles Equipment Registry — Lamplighter
 
 This document details the tool specialization system, tier progression, mining speed multipliers, durability costs, combat statistics, and Patrix PBR icon paths.
 

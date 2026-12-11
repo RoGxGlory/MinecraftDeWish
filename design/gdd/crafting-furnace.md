@@ -16,7 +16,7 @@
 
 ## 1. Overview
 
-MinecraftDeWish exposes two station blocks that gate the mid-game transformation loop:
+Lamplighter exposes two station blocks that gate the mid-game transformation loop:
 the **Crafting Table** (Block ID 15) and the **Furnace** (Block ID 16). Both are
 interacted with by **right-clicking within 4 blocks (400 UU)** of the player, which
 fires the corresponding delegate on `AWorldGenerator` (`OnCraftingTableOpened` /
