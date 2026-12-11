@@ -43,6 +43,18 @@ EXCLUDE_DIRS = {
 # Known engine-template assets that legitimately carry copy/new suffixes.
 ALLOWLIST = {
     "FirstPerson/Anims/ABP_FP_Copy.uasset",
+    # Legacy mob assets imported before the naming rules. Renaming them on disk
+    # would break the skeletal-mesh/Blueprint references without an editor
+    # resave pass, so they are exempt until that migration is done.
+    "Import/SK_Mob_Zombie_v2.fbx",
+    "Import/SK_Mob_Spider_v2.fbx",
+    "Import/SK_Mob_Creeper_v2.fbx",
+    "Import/SK_Mob_Skeleton_v2.fbx",
+    "Characters/Mobs/SK_Mob_Creeper_v2/SK_Mob_Creeper_v2.uasset",
+    "Characters/Mobs/SK_Mob_Spider_v2/SK_Mob_Spider_v2.uasset",
+    "Characters/Mobs/SK_Mob_Zombie_v2/SK_Mob_Zombie_v2.uasset",
+    "Characters/Mobs/SK_Mob_Skeleton_v2/SK_Mob_Skeleton_v2.uasset",
+    "Characters/Mobs/SK_Mob_Skeleton_v2/M_Skel_Old.uasset",
 }
 
 FORBIDDEN_SUFFIXES = re.compile(
