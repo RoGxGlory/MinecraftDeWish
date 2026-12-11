@@ -40,6 +40,15 @@ jobs:
           lfs: true
           fetch-depth: 1
 
+      - name: Remove local-only plugins
+        shell: powershell
+        run: |
+          $path = Join-Path $env:GITHUB_WORKSPACE $env:UPROJECT
+          $project = Get-Content $path -Raw | ConvertFrom-Json
+          $project.Plugins = @($project.Plugins | Where-Object { $_.Name -ne 'EngineWire' })
+          $json = $project | ConvertTo-Json -Depth 20
+          [System.IO.File]::WriteAllText($path, $json)
+
       - name: Resolve UE_ROOT
         id: ue
         shell: powershell
@@ -99,6 +108,15 @@ jobs:
         with:
           lfs: true
           fetch-depth: 1
+
+      - name: Remove local-only plugins
+        shell: powershell
+        run: |
+          $path = Join-Path $env:GITHUB_WORKSPACE $env:UPROJECT
+          $project = Get-Content $path -Raw | ConvertFrom-Json
+          $project.Plugins = @($project.Plugins | Where-Object { $_.Name -ne 'EngineWire' })
+          $json = $project | ConvertTo-Json -Depth 20
+          [System.IO.File]::WriteAllText($path, $json)
 
       - name: Resolve UE_ROOT
         shell: powershell
