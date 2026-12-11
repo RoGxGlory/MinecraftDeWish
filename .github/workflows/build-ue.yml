@@ -130,6 +130,17 @@ jobs:
           }
           "UE_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
 
+      - name: Build Editor target
+        shell: powershell
+        run: |
+          $buildBat = Join-Path $env:UE_ROOT 'Engine\Build\BatchFiles\Build.bat'
+          & $buildBat "${{ env.PROJECT_NAME }}Editor" Win64 Development `
+            "-Project=$env:GITHUB_WORKSPACE\$env:UPROJECT" -WaitMutex -FromMsBuild
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Build failed with exit code $LASTEXITCODE"
+            exit $LASTEXITCODE
+          }
+
       - name: Run automation tests
         shell: powershell
         run: |
@@ -150,6 +161,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: automation-test-report
-          path: TestResults/**
+          path: |
+            TestResults/**
+            Saved/Logs/*.log
           if-no-files-found: warn
           retention-days: 30
